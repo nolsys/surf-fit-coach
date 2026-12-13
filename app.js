@@ -69,6 +69,8 @@ function renderToday() {
 function renderCoachTab() {
   return `<header><div><h1>Live coach</h1><div class="sub">Prop your phone up, step back, and lift. The coach watches and talks.</div></div></header>
   ${Object.entries(LIVE).map(([k, n]) => `<div class="card"><h3>${n}</h3><div class="muted">${esc(SETUP[k])}</div><div class="row"><button class="btn coral" data-live="${k}">Start coach</button></div></div>`).join("")}
+  <div class="card"><h3>Coach voice</h3><div class="muted">Pick the voice that sounds best to you. Voices you download in iPhone Settings, Accessibility, Read &amp; Speak, Voices show up here.</div>
+  <div class="row"><select id="vsel" aria-label="Coach voice" style="height:44px;border-radius:10px;font:600 16px Barlow;padding:0 10px;flex:1;min-width:0"></select><button class="btn" id="vtest">Test</button></div></div>
   <p class="note">The coach is a guide based on body angles from your camera, not a medical assessment. Video stays on your phone.</p>`;
 }
 function renderProgress() {
@@ -81,8 +83,15 @@ function renderProgress() {
   <div class="card"><h3>Recent coached sets</h3>${HIST.slice(-12).reverse().map(s => `<div class="row" style="justify-content:space-between"><span>${esc(s.date)} · ${esc(LIVE[s.ex])}</span><span><b>${s.reps}</b> reps · <b>${s.score}%</b> clean</span></div>`).join("")}</div>`;
 }
 let tab = "today";
+function fillVoices() {
+  const sel = $("vsel"); if (!sel || !("speechSynthesis" in window)) return;
+  const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+  const cur = pickVoice();
+  sel.innerHTML = vs.length ? vs.map(v => `<option value="${esc(v.voiceURI)}"${cur && cur.voiceURI === v.voiceURI ? " selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("") : "<option>Loading voices…</option>";
+}
 function render() {
   $("app").innerHTML = tab === "today" ? renderToday() : tab === "coach" ? renderCoachTab() : renderProgress();
+  if (tab === "coach") fillVoices();
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab));
 }
 document.addEventListener("input", e => {
@@ -108,12 +117,16 @@ function pickVoice() {
   if (_voice) return _voice;
   const vs = (speechSynthesis.getVoices?.() || []).filter(v => /^en/i.test(v.lang));
   if (!vs.length) return null;
+  const saved = store.get("sfc-voice", ""); const mine = saved && vs.find(v => v.voiceURI === saved || v.name === saved);
+  if (mine) return (_voice = mine);
   const score = v => (/premium|enhanced|natural|neural/i.test(v.name) ? 10 : 0) + (/en[-_](NZ|AU)/i.test(v.lang) ? 4 : 0)
     + (/karen|catherine|lee|samantha|ava|serena|moira|daniel|google uk english female/i.test(v.name) ? 3 : 0) + (/compact|eloquence|fred|albert|zarvox|whisper|bad news|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|wobble/i.test(v.name) ? -20 : 0);
   _voice = vs.sort((a, b) => score(b) - score(a))[0];
   return _voice;
 }
-if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { _voice = null; };
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { _voice = null; fillVoices(); };
+document.addEventListener("change", e => { if (e.target.id === "vsel") { store.set("sfc-voice", e.target.value); _voice = null; say("Nice one. Chest up. Sweet as.", true); } });
+document.addEventListener("click", e => { if (e.target.id === "vtest") say("Nice one. Chest up. Sweet as, that was a great set.", true); });
 const PRAISE = ["Nice one", "Good rep", "Lovely", "That's it", "Sweet as", "Nailed it"];
 const praise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
 function say(t, force) {
@@ -121,7 +134,7 @@ function say(t, force) {
   const n = performance.now(); if (!force && n - lastSaid < 2200) return; lastSaid = n;
   speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t);
   const v = pickVoice(); if (v) u.voice = v;
-  u.rate = 0.98; u.pitch = 1.08; u.volume = 1; speechSynthesis.speak(u);
+  u.rate = 0.95; u.pitch = 1.05; u.volume = 1; speechSynthesis.speak(u);
 }
 
 /* ---------------- Faults: what we see, the likely cause, what to work on ---------------- */
