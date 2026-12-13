@@ -102,10 +102,26 @@ document.addEventListener("click", e => {
 
 /* ---------------- Voice ---------------- */
 let lastSaid = 0;
+// Pick the warmest-sounding voice the phone has: enhanced/premium/natural English voices first, Kiwi/Aussie accents preferred.
+let _voice = null;
+function pickVoice() {
+  if (_voice) return _voice;
+  const vs = (speechSynthesis.getVoices?.() || []).filter(v => /^en/i.test(v.lang));
+  if (!vs.length) return null;
+  const score = v => (/premium|enhanced|natural|neural/i.test(v.name) ? 10 : 0) + (/en[-_](NZ|AU)/i.test(v.lang) ? 4 : 0)
+    + (/karen|catherine|lee|samantha|ava|serena|moira|daniel|google uk english female/i.test(v.name) ? 3 : 0) + (/compact|eloquence|fred|albert|zarvox|whisper|bad news|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|wobble/i.test(v.name) ? -20 : 0);
+  _voice = vs.sort((a, b) => score(b) - score(a))[0];
+  return _voice;
+}
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { _voice = null; };
+const PRAISE = ["Nice one", "Good rep", "Lovely", "That's it", "Sweet as", "Nailed it"];
+const praise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
 function say(t, force) {
   if (!("speechSynthesis" in window)) return;
   const n = performance.now(); if (!force && n - lastSaid < 2200) return; lastSaid = n;
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; speechSynthesis.speak(u);
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t);
+  const v = pickVoice(); if (v) u.voice = v;
+  u.rate = 0.98; u.pitch = 1.08; u.volume = 1; speechSynthesis.speak(u);
 }
 
 /* ---------------- Faults: what we see, the likely cause, what to work on ---------------- */
@@ -343,7 +359,7 @@ function loop() {
     reps++; $("reps").textContent = reps; lastCue = "";
     const f = out.repDone.faults; f.forEach(k => setFaults[k] = (setFaults[k] || 0) + 1);
     if (!f.length) cleanReps++;
-    const msg = f.length ? `${reps}. ${FAULTS[f[0]].cue}` : `${reps}. Good${out.repDone.label ? ", " + out.repDone.label : ""}`;
+    const msg = f.length ? `${reps}. Nearly. ${FAULTS[f[0]].cue}` : `${reps}. ${praise()}${out.repDone.label ? ", " + out.repDone.label : ""}`;
     $("cue").textContent = f.length ? FAULTS[f[0]].cue : (out.repDone.label || "Good rep"); $("cue").className = f.length ? "cue bad" : "cue";
     say(msg, true);
   }
@@ -361,7 +377,7 @@ function finishSet() {
     <p class="note">A guide from body angles seen by the camera, not a medical assessment.</p>`;
   $("summary").hidden = false;
   const top = issues[0];
-  say(top ? `${reps} reps, ${score} percent clean. Main thing: ${FAULTS[top.key].title}. ${FAULTS[top.key].cause}` : `${reps} reps, all clean. Great set.`, true);
+  say(top ? `Nice work. ${reps} reps, ${score} percent clean. One thing to work on: ${FAULTS[top.key].title.toLowerCase()}. ${FAULTS[top.key].cause}` : `Awesome. ${reps} reps, all clean. Great set.`, true);
   $("again").onclick = () => { $("summary").hidden = true; resetSet(); };
   $("done").onclick = closeCoach;
 }
