@@ -1,0 +1,9 @@
+{
+  "name": "Surf Fit Coach",
+  "short_name": "Surf Fit",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0057e6",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

@@ -1,0 +1,379 @@
+// Surf Fit Coach — plan, logging and live camera form coaching for surfers.
+const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+/* ---------------- Plan ---------------- */
+// [id, name, sets, reps, rest seconds, live coach key or null, cue]
+const PLAN = [
+  { d: "Mon", name: "Lower power + legs", ex: [
+    ["boxjump", "Box jumps or jump squats", 4, "5", 90, "squat", "Land soft, full reset each rep."],
+    ["squat", "Back squat or trap bar deadlift", 4, "5", 120, "squat", "Heavy. Drive up fast."],
+    ["lunge", "Walking lunges", 3, "10/side", 60, null, "Long stride, chest up."],
+    ["rdl", "Romanian deadlift", 3, "10", 60, "hinge", "Hinge, soft knees, flat back."]] },
+  { d: "Tue", name: "Upper power + paddle", ex: [
+    ["slam", "Med ball slams", 4, "5", 60, null, "Reach tall, slam hard."],
+    ["expush", "Explosive push-ups", 4, "5", 60, "pushup", "Hands leave the floor."],
+    ["pullup", "Pull-ups", 4, "6-8", 90, null, "Full hang to chin over bar."],
+    ["row", "Dumbbell row", 3, "10-12", 60, null, "Pull to the hip."],
+    ["dbpress", "Dumbbell bench press", 3, "10-12", 60, null, "Control down, push fast."]] },
+  { d: "Wed", name: "Surf + mobility", rest: true, ex: [] },
+  { d: "Thu", name: "Lower + rotation", ex: [
+    ["broad", "Broad jumps", 4, "5", 90, null, "Stick the landing."],
+    ["popup", "Surf pop-ups", 3, "8", 60, "popup", "Snap to stance, chest up."],
+    ["goblet", "Goblet squat", 3, "10", 60, "squat", "Sit deep between the knees."],
+    ["sldl", "Single-leg RDL", 3, "8/side", 60, "hinge", "Balance and hamstrings."],
+    ["chop", "Cable woodchops", 3, "10/side", 45, null, "Rotate through the trunk."]] },
+  { d: "Fri", name: "Upper size", ex: [
+    ["pullup2", "Pull-ups or lat pulldown", 4, "8-12", 75, null, "Slow on the way down."],
+    ["incline", "Incline dumbbell press", 4, "8-12", 75, null, "Upper chest."],
+    ["pushup", "Push-ups to finish", 3, "max", 60, "pushup", "Straight body line."],
+    ["lateral", "Lateral raises", 3, "12-15", 45, null, "Light, strict."]] },
+  { d: "Sat", name: "Long surf", rest: true, ex: [] },
+  { d: "Sun", name: "Full rest", rest: true, ex: [] }
+];
+const LIVE = { squat: "Squat", hinge: "Hinge / RDL", pushup: "Push-up", popup: "Surf pop-up" };
+
+const now = new Date();
+const todayIdx = (now.getDay() + 6) % 7;
+let dayIdx = todayIdx;
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const LOG = store.get("sfc-log", {});
+const HIST = store.get("sfc-form", []);
+
+function renderToday() {
+  const p = PLAN[dayIdx], date = ymd(now);
+  let h = `<header><div><h1>Surf Fit Coach</h1><div class="sub">Live form coaching for surfers</div></div></header>
+  <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
+  <div class="banner"><div>${p.d}</div><h2>${esc(p.name)}</h2></div>`;
+  if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>Surf, mobility or rest. Recovery is training too.</p></div>`;
+  for (const e of p.ex) {
+    const [id, name, sets, reps, rest, live, cue] = e, k = `${date}_${id}`, r = LOG[k] || { s: [] };
+    let rows = "";
+    for (let i = 0; i < sets; i++) {
+      const v = r.s[i] || {};
+      rows += `<div class="big">${i + 1}</div><input inputmode="decimal" placeholder="kg" data-k="${k}" data-i="${i}" data-f="w" value="${esc(v.w)}"><input inputmode="numeric" placeholder="${esc(reps)}" data-k="${k}" data-i="${i}" data-f="r" value="${esc(v.r)}"><button class="tick" data-k="${k}" data-i="${i}" aria-pressed="${!!v.d}">✓</button>`;
+    }
+    h += `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>${esc(name)}</h3><span class="tag">${sets} × ${esc(reps)}</span></div>
+      <div class="muted">${esc(cue)} Rest ${rest}s.</div>
+      <div class="row">${live ? `<button class="btn coral" data-live="${live}">🎥 Coach me live</button>` : ""}<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a></div>
+      <div class="sets">${rows}</div></div>`;
+  }
+  return h;
+}
+function renderCoachTab() {
+  return `<header><div><h1>Live coach</h1><div class="sub">Prop your phone up, step back, and lift. The coach watches and talks.</div></div></header>
+  ${Object.entries(LIVE).map(([k, n]) => `<div class="card"><h3>${n}</h3><div class="muted">${esc(SETUP[k])}</div><div class="row"><button class="btn coral" data-live="${k}">Start coach</button></div></div>`).join("")}
+  <p class="note">The coach is a guide based on body angles from your camera, not a medical assessment. Video stays on your phone.</p>`;
+}
+function renderProgress() {
+  if (!HIST.length) return `<header><h1>Progress</h1></header><div class="card"><p>No coached sets yet. Your form scores and recurring issues show here after your first live set.</p></div>`;
+  const counts = {};
+  HIST.forEach(s => s.issues.forEach(i => counts[i.key] = (counts[i.key] || 0) + i.n));
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  return `<header><h1>Progress</h1></header>
+  <div class="card"><h3>What keeps coming up</h3>${top.length ? top.map(([k, n]) => `<div class="issue"><b>${esc(FAULTS[k].title)} · ${n} reps</b>${esc(FAULTS[k].cause)}<br><span class="muted">Work on: ${esc(FAULTS[k].fix)}</span></div>`).join("") : "<p>Clean so far. Nice.</p>"}</div>
+  <div class="card"><h3>Recent coached sets</h3>${HIST.slice(-12).reverse().map(s => `<div class="row" style="justify-content:space-between"><span>${esc(s.date)} · ${esc(LIVE[s.ex])}</span><span><b>${s.reps}</b> reps · <b>${s.score}%</b> clean</span></div>`).join("")}</div>`;
+}
+let tab = "today";
+function render() {
+  $("app").innerHTML = tab === "today" ? renderToday() : tab === "coach" ? renderCoachTab() : renderProgress();
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab));
+}
+document.addEventListener("input", e => {
+  const t = e.target; if (!t.dataset.k) return;
+  const r = LOG[t.dataset.k] ||= { s: [] }; (r.s[t.dataset.i] ||= {})[t.dataset.f] = t.value; store.set("sfc-log", LOG);
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.tab) { tab = b.dataset.tab; render(); scrollTo(0, 0); return; }
+  if (b.dataset.day) { dayIdx = +b.dataset.day; render(); return; }
+  if (b.dataset.live) { openCoach(b.dataset.live); return; }
+  if (b.classList.contains("tick")) {
+    const r = LOG[b.dataset.k] ||= { s: [] }, v = r.s[b.dataset.i] ||= {}; v.d = !v.d; store.set("sfc-log", LOG);
+    b.setAttribute("aria-pressed", v.d); if (v.d) say(`Set ${+b.dataset.i + 1} done. Rest up.`);
+  }
+});
+
+/* ---------------- Voice ---------------- */
+let lastSaid = 0;
+function say(t, force) {
+  if (!("speechSynthesis" in window)) return;
+  const n = performance.now(); if (!force && n - lastSaid < 2200) return; lastSaid = n;
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = 1.05; speechSynthesis.speak(u);
+}
+
+/* ---------------- Faults: what we see, the likely cause, what to work on ---------------- */
+const FAULTS = {
+  shallow: { cue: "Sit deeper", title: "Not reaching depth", cause: "Hips stayed above knee height. Usually tight ankles or hips, or not yet strong at the bottom.", fix: "Goblet squat holds 3 × 30 s, box squats to a set depth." },
+  lean: { cue: "Chest up", title: "Chest falling forward", cause: "Torso tipped well forward. Often tight ankles pushing the hips back, or a weak upper back and quads.", fix: "Heels-raised goblet squats, front squats, knee-to-wall ankle stretch." },
+  heels: { cue: "Heels down", title: "Heels lifting", cause: "Heels came off the floor. Classic sign of limited ankle bend (dorsiflexion).", fix: "Knee-to-wall ankle stretch 2 × 10 a side, calf rolling, slow squats with a pause." },
+  knees: { cue: "Knees out", title: "Knees caving in", cause: "Knees drifted inside the feet. Usually weak glutes and hip rotators, or feet rolling in.", fix: "Banded squats, clamshells, lateral band walks, push the floor apart." },
+  slow: { cue: "Drive up faster", title: "Slow out of the bottom", cause: "The way up took over a second. Power is fading, or the load is too heavy for power work.", fix: "Lighter load with full intent, jump squats, rest longer between power sets." },
+  round: { cue: "Flat back", title: "Back rounding in the hinge", cause: "Shoulders dropped toward the knees instead of hinging at the hip. Often tight hamstrings or a weak trunk.", fix: "Dowel hip hinge drill, lighter RDLs with a pause, hamstring mobility." },
+  noHinge: { cue: "Push hips back", title: "Squatting the hinge", cause: "Knees bent a lot and hips stayed under you. The movement should come from the hips going back.", fix: "Wall hip hinge drill: stand a foot from a wall and touch it with your hips." },
+  sag: { cue: "Squeeze glutes", title: "Hips sagging", cause: "Hips dropped below the line from shoulders to ankles. Core and glutes are switching off.", fix: "Planks 3 × 30 s, dead bugs, glute squeeze on every rep." },
+  pike: { cue: "Hips down", title: "Hips piking up", cause: "Hips rose above the body line, which takes load off the chest. Often fatigue or weak core.", fix: "Slow push-ups with a straight line, plank shoulder taps." },
+  halfRep: { cue: "Chest to the floor", title: "Half reps", cause: "Elbows didn't bend to 90 degrees. Chest and triceps strength at the bottom is the limit.", fix: "Incline push-ups to full depth, 3-second lowering." },
+  slowPop: { cue: "Faster pop-up", title: "Slow pop-up", cause: "Took over a second from push to stance. In the surf that is a missed wave.", fix: "Pop-up drills off a count, hip flexor stretches, explosive push-ups." },
+  narrow: { cue: "Wider stance", title: "Stance too narrow", cause: "Feet landed close together, which kills balance on the board.", fix: "Mark your stance width on the floor and land on it." },
+  stiff: { cue: "Bend your knees", title: "Landing with straight legs", cause: "Knees stayed nearly straight in the stance. You need a low, loaded stance to ride.", fix: "Pop-up into a 3-second low stance hold." },
+  hunch: { cue: "Eyes up, chest up", title: "Chest down after the pop-up", cause: "Torso stayed folded over after landing. Eyes and chest lead your line.", fix: "Pop up and look at a mark at head height every rep." }
+};
+const SETUP = {
+  squat: "Side-on works best. Face the camera if you want knee tracking checked.",
+  hinge: "Side-on, whole body in frame.",
+  pushup: "Side-on at floor level, head to feet in frame.",
+  popup: "Side-on, lying on the floor, room to stand up in frame."
+};
+
+/* ---------------- Geometry ---------------- */
+const L = { nose: 0, ls: 11, rs: 12, le: 13, re: 14, lw: 15, rw: 16, lh: 23, rh: 24, lk: 25, rk: 26, la: 27, ra: 28, lhe: 29, rhe: 30, lt: 31, rt: 32 };
+let W = 1, H = 1;
+const P = (lm, i) => ({ x: lm[i].x * W, y: lm[i].y * H, v: lm[i].visibility ?? 1 });
+function ang(a, b, c) { // angle at b
+  const v1 = [a.x - b.x, a.y - b.y], v2 = [c.x - b.x, c.y - b.y];
+  const d = (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2) || 1);
+  return Math.acos(Math.max(-1, Math.min(1, d))) * 180 / Math.PI;
+}
+const fromVertical = (top, bottom) => Math.abs(Math.atan2(top.x - bottom.x, bottom.y - top.y) * 180 / Math.PI);
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function side(lm) {
+  const vis = ids => ids.reduce((s, i) => s + (lm[i].visibility ?? 0), 0);
+  const left = vis([11, 23, 25, 27]) >= vis([12, 24, 26, 28]);
+  const g = k => P(lm, L[(left ? "l" : "r") + k]);
+  return { sh: g("s"), el: g("e"), wr: g("w"), hip: g("h"), kn: g("k"), an: g("a"), he: g("he"), toe: g("t"),
+    vis: Math.min(...[11, 23, 25, 27].map(i => lm[left ? i : i + 1].visibility ?? 0)) };
+}
+function front(lm) { // facing the camera: shoulders wide relative to torso length
+  const sw = dist(P(lm, 11), P(lm, 12)), tl = dist(P(lm, 11), P(lm, 23));
+  return sw / (tl || 1) > 0.55;
+}
+
+/* ---------------- Exercise analysers ---------------- */
+// Each returns { metrics, onFrame(lm,t) -> {cue?, repDone?, faults?} }
+function makeSquat() {
+  let st = "up", rep = null, base = null;
+  return {
+    frame(lm, t) {
+      const s = side(lm), knee = ang(s.hip, s.kn, s.an), torso = fromVertical(s.sh, s.hip);
+      const heelGap = s.toe.y - s.he.y, leg = dist(s.hip, s.an);
+      if (st === "up" && knee > 160) base = { heelGap };
+      const out = { meter: `Knee ${knee | 0}° · Lean ${torso | 0}°` };
+      if (st === "up" && knee < 140) { st = "down"; rep = { min: knee, torso: 0, heel: 0, valgus: 1, tBottom: t, depth: -1 }; }
+      if (st === "down") {
+        if (knee < rep.min) { rep.min = knee; rep.tBottom = t; rep.depth = (s.hip.y - s.kn.y) / leg; }
+        rep.torso = Math.max(rep.torso, torso);
+        if (base) rep.heel = Math.max(rep.heel, (heelGap - base.heelGap) / leg);
+        if (front(lm)) {
+          const kd = dist(P(lm, 25), P(lm, 26)), ad = dist(P(lm, 27), P(lm, 28));
+          rep.valgus = Math.min(rep.valgus, kd / (ad || 1));
+        }
+        if (torso > 52) out.cue = "lean";
+        else if (rep.heel > 0.06) out.cue = "heels";
+        else if (rep.valgus < 0.8) out.cue = "knees";
+        if (knee > 160) {
+          st = "up"; const f = [];
+          if (rep.depth < -0.02) f.push("shallow");
+          if (rep.torso > 50) f.push("lean");
+          if (rep.heel > 0.06) f.push("heels");
+          if (rep.valgus < 0.8) f.push("knees");
+          if ((t - rep.tBottom) > 1200) f.push("slow");
+          out.repDone = { faults: f, up: t - rep.tBottom };
+        }
+      }
+      return out;
+    }
+  };
+}
+function makeHinge() {
+  let st = "up", rep = null;
+  return {
+    frame(lm, t) {
+      const s = side(lm), hip = ang(s.sh, s.hip, s.kn), knee = ang(s.hip, s.kn, s.an);
+      const backLen = dist(s.sh, s.hip);
+      const out = { meter: `Hip ${hip | 0}° · Knee ${knee | 0}°` };
+      if (st === "up" && hip < 140) { st = "down"; rep = { minHip: hip, minKnee: knee, shDrop: 0, t0: t, tb: t }; }
+      if (st === "down") {
+        if (hip < rep.minHip) { rep.minHip = hip; rep.tb = t; }
+        rep.minKnee = Math.min(rep.minKnee, knee);
+        // shoulders falling well below hips with little hip angle change suggests rounding
+        rep.shDrop = Math.max(rep.shDrop, (s.sh.y - s.hip.y) / backLen);
+        if (knee < 120) out.cue = "noHinge";
+        if (hip > 165) {
+          st = "up"; const f = [];
+          if (rep.minKnee < 125) f.push("noHinge");
+          if (rep.shDrop > 0.35 && rep.minHip > 75) f.push("round");
+          out.repDone = { faults: f, up: t - rep.tb };
+        }
+      }
+      return out;
+    }
+  };
+}
+function makePushup() {
+  let st = "up", rep = null;
+  return {
+    frame(lm, t) {
+      const s = side(lm), elbow = ang(s.sh, s.el, s.wr);
+      // signed distance of hip from the shoulder-ankle line, positive = below (sag)
+      const dx = s.an.x - s.sh.x, dy = s.an.y - s.sh.y, len = Math.hypot(dx, dy) || 1;
+      const yLine = Math.abs(dx) > 1 ? s.sh.y + (s.hip.x - s.sh.x) * dy / dx : s.hip.y;
+      const sag = (s.hip.y - yLine) / len; // + = hips below the line (image y grows downward)
+      const out = { meter: `Elbow ${elbow | 0}° · Line ${(sag * 100).toFixed(0)}` };
+      if (st === "up" && elbow < 140) { st = "down"; rep = { min: elbow, sag: 0, pike: 0, tb: t }; }
+      if (st === "down") {
+        if (elbow < rep.min) { rep.min = elbow; rep.tb = t; }
+        rep.sag = Math.max(rep.sag, sag); rep.pike = Math.max(rep.pike, -sag);
+        if (sag > 0.07) out.cue = "sag"; else if (sag < -0.09) out.cue = "pike";
+        if (elbow > 155) {
+          st = "up"; const f = [];
+          if (rep.min > 100) f.push("halfRep");
+          if (rep.sag > 0.07) f.push("sag");
+          if (rep.pike > 0.09) f.push("pike");
+          out.repDone = { faults: f, up: t - rep.tb };
+        }
+      }
+      return out;
+    }
+  };
+}
+function makePopup() {
+  let st = "wait", t0 = 0, settle = 0, best = null;
+  return {
+    frame(lm, t) {
+      const s = side(lm), torso = fromVertical(s.sh, s.hip);
+      const prone = torso > 60, hipH = dist(s.hip, s.an);
+      const out = { meter: st === "wait" ? "Lie down to start" : st === "prone" ? "Ready… pop!" : "Hold your stance" };
+      if (st === "wait" && prone) st = "prone";
+      if (st === "prone" && !prone) { st = "rising"; t0 = t; }
+      if (st === "rising" && torso < 45) { st = "stance"; settle = t; best = { time: t - t0, frames: 0, width: 0, knee: 180, torso: 90 }; }
+      if (st === "stance") {
+        const fw = dist(P(lm, 27), P(lm, 28)) / (dist(s.sh, s.hip) || 1);
+        best.width = Math.max(best.width, fw);
+        best.knee = Math.min(best.knee, (ang(P(lm, 23), P(lm, 25), P(lm, 27)) + ang(P(lm, 24), P(lm, 26), P(lm, 28))) / 2);
+        best.torso = Math.min(best.torso, torso);
+        if (t - settle > 900) {
+          st = prone ? "prone" : "wait"; const f = [];
+          if (best.time > 1000) f.push("slowPop");
+          if (best.width < 0.9) f.push("narrow");
+          if (best.knee > 155) f.push("stiff");
+          if (best.torso > 35) f.push("hunch");
+          out.repDone = { faults: f, up: best.time, label: `${(best.time / 1000).toFixed(2)} s` };
+        }
+      }
+      if (st === "stance" || st === "rising") out.meter = `Pop-up ${((t - t0) / 1000).toFixed(2)} s`;
+      void hipH;
+      return out;
+    }
+  };
+}
+const MAKERS = { squat: makeSquat, hinge: makeHinge, pushup: makePushup, popup: makePopup };
+
+/* ---------------- Live coach screen ---------------- */
+let landmarker = null, stream = null, facing = "user", raf = 0, curEx = "squat", an = null, running = false;
+let reps = 0, setFaults = {}, cleanReps = 0, lastCue = "", lastTs = -1;
+const vid = $("vid"), cv = $("cv"), ctx = cv.getContext("2d");
+$("exsel").innerHTML = Object.entries(LIVE).map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
+
+async function loadModel() {
+  if (landmarker) return landmarker;
+  $("meter").textContent = "Loading coach…";
+  const { PoseLandmarker, FilesetResolver } = await import(MP);
+  const files = await FilesetResolver.forVisionTasks(MP + "/wasm");
+  landmarker = await PoseLandmarker.createFromOptions(files, {
+    baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task", delegate: "GPU" },
+    runningMode: "VIDEO", numPoses: 1
+  });
+  return landmarker;
+}
+async function startCamera() {
+  stream?.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  vid.srcObject = stream; await vid.play();
+  const m = facing === "user"; vid.classList.toggle("mirror", m); cv.classList.toggle("mirror", m);
+}
+async function openCoach(ex) {
+  curEx = ex; $("exsel").value = ex; $("exname").textContent = LIVE[ex];
+  $("coach").hidden = false; $("summary").hidden = true; resetSet();
+  say(`${LIVE[ex]} coach. ${SETUP[ex]}`, true);
+  try { await Promise.all([loadModel(), startCamera()]); $("meter").textContent = "Ready"; loop(); }
+  catch (err) {
+    $("cue").textContent = location.protocol !== "https:" && location.hostname !== "localhost"
+      ? "The camera needs a secure (https) link." : "Couldn't start the camera. Allow camera access and try again.";
+    $("meter").textContent = "";
+  }
+}
+function closeCoach() {
+  running = false; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); stream = null;
+  $("coach").hidden = true; speechSynthesis?.cancel(); render();
+}
+function resetSet() { an = MAKERS[curEx](); reps = 0; cleanReps = 0; setFaults = {}; $("reps").textContent = "0"; $("go").textContent = "Start set"; running = false; }
+
+function draw(lm) {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (!lm) return;
+  const bones = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [28, 30], [30, 32]];
+  ctx.lineWidth = 5; ctx.strokeStyle = "#3b86ff"; ctx.lineCap = "round";
+  for (const [a, b] of bones) { ctx.beginPath(); ctx.moveTo(lm[a].x * cv.width, lm[a].y * cv.height); ctx.lineTo(lm[b].x * cv.width, lm[b].y * cv.height); ctx.stroke(); }
+  ctx.fillStyle = "#ff5a36";
+  for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { ctx.beginPath(); ctx.arc(lm[i].x * cv.width, lm[i].y * cv.height, 7, 0, 7); ctx.fill(); }
+}
+function loop() {
+  raf = requestAnimationFrame(loop);
+  if (!landmarker || vid.readyState < 2) return;
+  if (cv.width !== vid.videoWidth) { cv.width = vid.videoWidth; cv.height = vid.videoHeight; }
+  W = vid.videoWidth; H = vid.videoHeight;
+  const t = performance.now(); if (t === lastTs) return; lastTs = t;
+  const res = landmarker.detectForVideo(vid, t), lm = res.landmarks?.[0];
+  draw(lm);
+  if (!lm) { if (running) $("cue").textContent = "Can't see you. Step into frame."; return; }
+  const s = side(lm);
+  if (s.vis < 0.5) { $("cue").textContent = "Step back so your whole body is in frame"; return; }
+  if (!running) { $("cue").textContent = "Tap Start set when ready"; return; }
+  const out = an.frame(lm, t);
+  $("meter").textContent = out.meter || "";
+  if (out.cue && out.cue !== lastCue) { lastCue = out.cue; $("cue").textContent = FAULTS[out.cue].cue; $("cue").className = "cue bad"; say(FAULTS[out.cue].cue); }
+  if (out.repDone) {
+    reps++; $("reps").textContent = reps; lastCue = "";
+    const f = out.repDone.faults; f.forEach(k => setFaults[k] = (setFaults[k] || 0) + 1);
+    if (!f.length) cleanReps++;
+    const msg = f.length ? `${reps}. ${FAULTS[f[0]].cue}` : `${reps}. Good${out.repDone.label ? ", " + out.repDone.label : ""}`;
+    $("cue").textContent = f.length ? FAULTS[f[0]].cue : (out.repDone.label || "Good rep"); $("cue").className = f.length ? "cue bad" : "cue";
+    say(msg, true);
+  }
+}
+function finishSet() {
+  running = false; $("go").textContent = "Start set";
+  if (!reps) { $("cue").textContent = "No reps counted. Check you're side-on and fully in frame."; return; }
+  const score = Math.round(cleanReps / reps * 100);
+  const issues = Object.entries(setFaults).sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n }));
+  HIST.push({ date: ymd(new Date()), ex: curEx, reps, score, issues }); store.set("sfc-form", HIST.slice(-200));
+  $("summary").innerHTML = `<h2 style="font-size:36px">${esc(LIVE[curEx])} set</h2>
+    <div class="row"><span class="score">${score}%</span><span>clean reps<br><b>${cleanReps} of ${reps}</b></span></div>
+    ${issues.length ? issues.map(({ key, n }) => `<div class="issue"><b>${esc(FAULTS[key].title)} · ${n} of ${reps} reps</b>${esc(FAULTS[key].cause)}<br><span class="muted">Work on: ${esc(FAULTS[key].fix)}</span></div>`).join("") : "<p>Every rep looked clean. Add a little load or speed next set.</p>"}
+    <div class="row"><button class="btn coral" id="again">Next set</button><button class="btn ghost" id="done">Done</button></div>
+    <p class="note">A guide from body angles seen by the camera, not a medical assessment.</p>`;
+  $("summary").hidden = false;
+  const top = issues[0];
+  say(top ? `${reps} reps, ${score} percent clean. Main thing: ${FAULTS[top.key].title}. ${FAULTS[top.key].cause}` : `${reps} reps, all clean. Great set.`, true);
+  $("again").onclick = () => { $("summary").hidden = true; resetSet(); };
+  $("done").onclick = closeCoach;
+}
+$("go").onclick = () => {
+  if (running) return finishSet();
+  if (!("speechSynthesis" in window)) {} else speechSynthesis.speak(new SpeechSynthesisUtterance("")); // unlock iOS speech
+  resetSet(); running = true; $("go").textContent = "End set"; $("summary").hidden = true;
+  say("Go", true);
+};
+$("close").onclick = closeCoach;
+$("flip").onclick = async () => { facing = facing === "user" ? "environment" : "user"; try { await startCamera(); } catch {} };
+$("exsel").onchange = e => { curEx = e.target.value; $("exname").textContent = LIVE[curEx]; resetSet(); say(SETUP[curEx], true); };
+
+render();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

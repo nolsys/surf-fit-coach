@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0057e6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Surf Fit Coach</title>
+<link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--ink:#0c1b2a;--mute:#5a6b7a;--sea:#0057e6;--sea2:#e6efff;--coral:#ff5a36;--ok:#00875a;--line:#d9e2ec;--card:#f6f9fc}
+@media(prefers-color-scheme:dark){:root{--bg:#07131e;--ink:#e8f1f8;--mute:#93a7b8;--sea:#3b86ff;--sea2:#0f2540;--ok:#3ddc97;--line:#1d3247;--card:#0c1d2c}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif}
+h1,h2,h3,.big{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:900px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 96px max(16px,env(safe-area-inset-left))}
+header{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:40px;font-weight:800}
+.sub{color:var(--mute)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav.tabs button{border:0;background:none;color:var(--mute);padding:12px 4px;font-weight:700}
+nav.tabs button[aria-current=true]{color:var(--sea)}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.day{border:0;border-radius:12px;background:var(--sea2);color:var(--ink);padding:8px 2px;font-weight:600;font-size:13px}
+.day b{display:block;font:800 18px "Barlow Condensed"}
+.day[aria-pressed=true]{background:var(--sea);color:#fff}
+.banner{background:var(--sea);color:#fff;border-radius:18px;padding:20px;margin:12px 0}
+.banner h2{font-size:40px;font-weight:800}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:10px}
+.card h3{font-size:24px;font-weight:800}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.btn{border:0;border-radius:10px;min-height:44px;padding:0 16px;font-weight:700;background:var(--sea);color:#fff}
+.btn.coral{background:var(--coral)}
+.btn.ghost{background:var(--bg);color:var(--ink);border:1.5px solid var(--line)}
+.tag{font-size:13px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--sea2);color:var(--sea)}
+.muted{color:var(--mute);font-size:14px}
+.sets{display:grid;grid-template-columns:28px 1fr 1fr 52px;gap:6px;align-items:center;margin-top:8px}
+.sets input{height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-align:center;font:600 16px Barlow;width:100%}
+.tick{height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--mute);font-size:20px}
+.tick[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+/* live coach */
+#coach{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;overflow:hidden}
+#stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.mirror{transform:scaleX(-1)}
+.hud{position:absolute;left:0;right:0;top:0;padding:max(12px,env(safe-area-inset-top)) 16px 12px;display:flex;justify-content:space-between;align-items:start;color:#fff;background:linear-gradient(#000a,#0000)}
+.reps{font:800 88px/0.9 "Barlow Condensed"}
+.cue{position:absolute;left:16px;right:16px;bottom:16px;text-align:center;font:800 40px/1.05 "Barlow Condensed";color:#fff;text-shadow:0 2px 10px #000}
+.cue.bad{color:#ffb4a3}
+.meter{font-size:15px;text-align:right;line-height:1.4}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#0c1b2a}
+.ctrl select{height:44px;border-radius:10px;font:600 16px Barlow;padding:0 10px;flex:1}
+#summary{position:absolute;inset:0;background:var(--bg);color:var(--ink);overflow:auto;padding:max(20px,env(safe-area-inset-top)) 16px 20px}
+.issue{border-left:4px solid var(--coral);padding:8px 12px;margin:10px 0;background:var(--card);border-radius:0 10px 10px 0}
+.issue b{display:block}
+.score{font:800 64px "Barlow Condensed";color:var(--sea)}
+.note{font-size:13px;color:var(--mute);margin-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<nav class="tabs" id="tabs">
+  <button data-tab="today" aria-current="true">Today</button>
+  <button data-tab="coach">Live coach</button>
+  <button data-tab="progress">Progress</button>
+</nav>
+
+<div id="coach" hidden>
+  <div id="stage">
+    <video id="vid" playsinline muted></video>
+    <canvas id="cv"></canvas>
+    <div class="hud">
+      <div><div class="reps" id="reps">0</div><div id="exname">Squat</div></div>
+      <div class="meter" id="meter">Loading coach…</div>
+    </div>
+    <div class="cue" id="cue">Step back so your whole body is in frame</div>
+    <div id="summary" hidden></div>
+  </div>
+  <div class="ctrl">
+    <select id="exsel" aria-label="Exercise"></select>
+    <button class="btn ghost" id="flip">Flip camera</button>
+    <button class="btn coral" id="go">Start set</button>
+    <button class="btn ghost" id="close">Close</button>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
