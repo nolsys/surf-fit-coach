@@ -326,7 +326,7 @@ async function openCoach(ex) {
   }
 }
 function closeCoach() {
-  running = false; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); stream = null;
+  closeReplay(); running = false; cancelAnimationFrame(raf); stream?.getTracks().forEach(t => t.stop()); stream = null;
   $("coach").hidden = true; speechSynthesis?.cancel(); render();
 }
 function resetSet() { an = MAKERS[curEx](); reps = 0; cleanReps = 0; setFaults = {}; $("reps").textContent = "0"; $("go").textContent = "Start set"; running = false; }
@@ -352,12 +352,14 @@ function loop() {
   const s = side(lm);
   if (s.vis < 0.5) { $("cue").textContent = "Step back so your whole body is in frame"; return; }
   if (!running) { $("cue").textContent = "Tap Start set when ready"; return; }
+  if (recT0) recFrames.push({ t: t - recT0, lm: lm.map(p => [p.x, p.y, p.visibility ?? 1]) });
   const out = an.frame(lm, t);
   $("meter").textContent = out.meter || "";
   if (out.cue && out.cue !== lastCue) { lastCue = out.cue; $("cue").textContent = FAULTS[out.cue].cue; $("cue").className = "cue bad"; say(FAULTS[out.cue].cue); }
   if (out.repDone) {
     reps++; $("reps").textContent = reps; lastCue = "";
     const f = out.repDone.faults; f.forEach(k => setFaults[k] = (setFaults[k] || 0) + 1);
+    if (recT0) recReps.push({ n: reps, t: Math.max(0, t - recT0 - (curEx === "popup" ? 0 : out.repDone.up)), faults: f.slice() });
     if (!f.length) cleanReps++;
     const msg = f.length ? `${reps}. Nearly. ${FAULTS[f[0]].cue}` : `${reps}. ${praise()}${out.repDone.label ? ", " + out.repDone.label : ""}`;
     $("cue").textContent = f.length ? FAULTS[f[0]].cue : (out.repDone.label || "Good rep"); $("cue").className = f.length ? "cue bad" : "cue";
@@ -365,7 +367,7 @@ function loop() {
   }
 }
 function finishSet() {
-  running = false; $("go").textContent = "Start set";
+  running = false; $("go").textContent = "Start set"; stopRec();
   if (!reps) { $("cue").textContent = "No reps counted. Check you're side-on and fully in frame."; return; }
   const score = Math.round(cleanReps / reps * 100);
   const issues = Object.entries(setFaults).sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n }));
@@ -373,23 +375,111 @@ function finishSet() {
   $("summary").innerHTML = `<h2 style="font-size:36px">${esc(LIVE[curEx])} set</h2>
     <div class="row"><span class="score">${score}%</span><span>clean reps<br><b>${cleanReps} of ${reps}</b></span></div>
     ${issues.length ? issues.map(({ key, n }) => `<div class="issue"><b>${esc(FAULTS[key].title)} · ${n} of ${reps} reps</b>${esc(FAULTS[key].cause)}<br><span class="muted">Work on: ${esc(FAULTS[key].fix)}</span></div>`).join("") : "<p>Every rep looked clean. Add a little load or speed next set.</p>"}
-    <div class="row"><button class="btn coral" id="again">Next set</button><button class="btn ghost" id="done">Done</button></div>
+    <div class="row"><button class="btn" id="replayBtn">▶ Replay with coaching</button><button class="btn coral" id="again">Next set</button><button class="btn ghost" id="done">Done</button></div>
     <p class="note">A guide from body angles seen by the camera, not a medical assessment.</p>`;
   $("summary").hidden = false;
   const top = issues[0];
   say(top ? `Nice work. ${reps} reps, ${score} percent clean. One thing to work on: ${FAULTS[top.key].title.toLowerCase()}. ${FAULTS[top.key].cause}` : `Awesome. ${reps} reps, all clean. Great set.`, true);
   $("again").onclick = () => { $("summary").hidden = true; resetSet(); };
   $("done").onclick = closeCoach;
+  $("replayBtn").onclick = openReplay;
 }
 $("go").onclick = () => {
   if (running) return finishSet();
   if (!("speechSynthesis" in window)) {} else speechSynthesis.speak(new SpeechSynthesisUtterance("")); // unlock iOS speech
-  resetSet(); running = true; $("go").textContent = "End set"; $("summary").hidden = true;
+  resetSet(); running = true; $("go").textContent = "End set"; $("summary").hidden = true; startRec();
   say("Go", true);
 };
 $("close").onclick = closeCoach;
 $("flip").onclick = async () => { facing = facing === "user" ? "environment" : "user"; try { await startCamera(); } catch {} };
 $("exsel").onchange = e => { curEx = e.target.value; $("exname").textContent = LIVE[curEx]; resetSet(); say(SETUP[curEx], true); };
+
+/* ---------------- Replay: your set played back with the correct position drawn over it ---------------- */
+let recDim = [720, 1280], recT0 = 0, recFrames = [], recReps = [], mr = null, recChunks = [], recURL = null, recMirror = false;
+function startRec() {
+  recFrames = []; recReps = []; recT0 = performance.now(); recMirror = facing === "user"; recDim = [vid.videoWidth || 720, vid.videoHeight || 1280];
+  if (recURL) { URL.revokeObjectURL(recURL); recURL = null; }
+  try {
+    const type = ["video/mp4", "video/webm;codecs=vp9", "video/webm"].find(m => window.MediaRecorder?.isTypeSupported?.(m));
+    mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined); recChunks = [];
+    mr.ondataavailable = e => { if (e.data && e.data.size) recChunks.push(e.data); };
+    mr.onstop = () => { if (recChunks.length) recURL = URL.createObjectURL(new Blob(recChunks, { type: mr.mimeType || "video/mp4" })); };
+    mr.start(500);
+  } catch { mr = null; }
+}
+function stopRec() { try { if (mr && mr.state !== "inactive") mr.stop(); } catch {} recT0 = 0; }
+const GOOD = "#3ddc97";
+function frameAt(ms) { let lo = 0, hi = recFrames.length - 1; if (hi < 0) return null; while (lo < hi) { const m = (lo + hi) >> 1; if (recFrames[m].t < ms) lo = m + 1; else hi = m; } return recFrames[lo]; }
+function skel(c, w, h, lm, colour) {
+  const bones = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 29], [29, 31], [28, 30], [30, 32]];
+  c.lineWidth = 5; c.strokeStyle = colour; c.lineCap = "round";
+  for (const [a, b] of bones) { c.beginPath(); c.moveTo(lm[a][0] * w, lm[a][1] * h); c.lineTo(lm[b][0] * w, lm[b][1] * h); c.stroke(); }
+}
+// Draws where the body should be for one fault, in green, on the frozen frame.
+function ghost(c, w, h, lm, fault) {
+  const left = [11, 23, 25, 27].reduce((s, i) => s + lm[i][2], 0) >= [12, 24, 26, 28].reduce((s, i) => s + lm[i][2], 0);
+  const q = i => ({ x: lm[left ? i : i + 1][0] * w, y: lm[left ? i : i + 1][1] * h });
+  const sh = q(11), hip = q(23), kn = q(25), an = q(27), he = q(29), toe = q(31);
+  c.save(); c.strokeStyle = GOOD; c.fillStyle = GOOD; c.lineWidth = 7; c.setLineDash([]);
+  const line = (a, b, dash) => { c.setLineDash(dash ? [14, 10] : []); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); };
+  const ring = p => { c.beginPath(); c.arc(p.x, p.y, 22, 0, 7); c.stroke(); };
+  const len = Math.hypot(sh.x - hip.x, sh.y - hip.y), dir = Math.sign(sh.x - hip.x) || 1;
+  if (fault === "shallow") line({ x: kn.x - 120, y: kn.y }, { x: kn.x + 120, y: kn.y }, true);
+  if (fault === "lean" || fault === "hunch") { const a = (fault === "lean" ? 35 : 15) * Math.PI / 180; line(hip, { x: hip.x + dir * len * Math.sin(a), y: hip.y - len * Math.cos(a) }); }
+  if (fault === "heels") { ring(he); line({ x: he.x - 40, y: Math.max(he.y, toe.y) + 6 }, { x: toe.x + 40, y: Math.max(he.y, toe.y) + 6 }); }
+  if (fault === "knees") { for (const k of [27, 28]) { const a = { x: lm[k][0] * w, y: lm[k][1] * h }; line(a, { x: a.x, y: lm[k - 2][1] * h }, true); } }
+  if (fault === "sag" || fault === "pike") line(sh, an);
+  if (fault === "round") line(hip, { x: hip.x + (sh.x - hip.x) * 1.05, y: hip.y + (sh.y - hip.y) * 1.05 });
+  if (fault === "noHinge") { const back = -(Math.sign(toe.x - he.x) || 1); line(hip, { x: hip.x + back * 110, y: hip.y }); c.beginPath(); c.moveTo(hip.x + back * 110, hip.y); c.lineTo(hip.x + back * 90, hip.y - 14); c.lineTo(hip.x + back * 90, hip.y + 14); c.fill(); }
+  if (fault === "narrow") { const a = { x: lm[27][0] * w, y: lm[27][1] * h }, b = { x: lm[28][0] * w, y: lm[28][1] * h }, mid = (a.x + b.x) / 2, half = Math.max(Math.abs(a.x - b.x), len * 0.9) / 2 + len * 0.25; line({ x: mid - half, y: Math.max(a.y, b.y) + 10 }, { x: mid + half, y: Math.max(a.y, b.y) + 10 }, true); }
+  if (fault === "stiff") ring(kn);
+  c.restore();
+}
+const FIXTIP = { shallow: "Hips down to the green line", lean: "Chest up to the green line", heels: "Heels flat on the floor", knees: "Knees tracking over your toes", slow: "Drive up faster out of the bottom", round: "Flat back along the green line", noHinge: "Push your hips back, like the arrow", sag: "Hips up to the green line", pike: "Hips down to the green line", halfRep: "Lower until your elbows hit 90 degrees", slowPop: "Snap up faster", narrow: "Feet out as wide as the green line", stiff: "Bend your knees more", hunch: "Chest up to the green line" };
+let rp = null;
+function openReplay() {
+  if (!recFrames.length) { $("cue").textContent = "No recording for this set."; return; }
+  const v = $("rvid"), c = $("rcv"); $("summary").hidden = true; $("replay").hidden = false;
+  v.classList.toggle("mirror", recMirror); c.classList.toggle("mirror", recMirror);
+  rp = { start: performance.now(), clock: 0, paused: false, frozen: false, rate: 1, shown: new Set(), raf: 0, useVid: !!recURL };
+  if (rp.useVid) { v.hidden = false; v.src = recURL; v.playbackRate = 1; v.currentTime = 0; v.play().catch(() => {}); } else v.hidden = true;
+  $("rcue").textContent = "Watch your set. It pauses on reps to fix."; $("rplay").textContent = "Pause"; $("rslow").textContent = "½ speed";
+  rLoop();
+}
+function rNow() { return rp.useVid ? $("rvid").currentTime * 1000 : rp.clock; }
+function rLoop() {
+  rp.raf = requestAnimationFrame(rLoop);
+  const v = $("rvid"), c = $("rcv"), x = c.getContext("2d");
+  const w = (rp.useVid && v.videoWidth) || recDim[0], h = (rp.useVid && v.videoHeight) || recDim[1];
+  if (c.width !== w) { c.width = w; c.height = h; }
+  const n = performance.now(); if (!rp.useVid && !rp.paused && !rp.frozen) rp.clock += (n - (rp.last || n)) * rp.rate; rp.last = n;
+  const tt = rNow(), f = frameAt(tt); x.clearRect(0, 0, w, h); if (!rp.useVid) { x.fillStyle = "#0c1b2a"; x.fillRect(0, 0, w, h); }
+  if (f) skel(x, w, h, f.lm, "#3b86ff");
+  if (rp.frozen && rp.fault && f) ghost(x, w, h, f.lm, rp.fault);
+  if (!rp.frozen && !rp.paused) {
+    const due = recReps.find(r => r.faults.length && !rp.shown.has(r.n) && tt >= r.t);
+    if (due) freeze(due);
+  }
+  const end = recFrames.at(-1).t;
+  if (!rp.frozen && (tt > end + 300 || (rp.useVid && v.ended))) { $("rcue").textContent = "That's the replay. Next set, think about the green lines."; rp.paused = true; $("rplay").textContent = "Play again"; if (rp.useVid) v.pause(); }
+}
+function freeze(r) {
+  rp.shown.add(r.n); rp.frozen = true; rp.fault = r.faults[0];
+  const v = $("rvid"); if (rp.useVid) { v.pause(); v.currentTime = r.t / 1000; }
+  const tip = FIXTIP[rp.fault] || FAULTS[rp.fault].cue;
+  $("rcue").textContent = `Rep ${r.n}: ${tip}`; say(`Rep ${r.n}. ${tip}.`, true);
+  clearTimeout(rp.ft); rp.ft = setTimeout(() => { rp.frozen = false; if (rp.useVid && !rp.paused) v.play().catch(() => {}); $("rcue").textContent = ""; }, 3500);
+}
+function closeReplay() { if (!rp) return; cancelAnimationFrame(rp.raf); clearTimeout(rp.ft); $("rvid").pause(); $("replay").hidden = true; rp = null; }
+function worstRep() { return recReps.filter(r => r.faults.length).sort((a, b) => b.faults.length - a.faults.length)[0]; }
+$("rplay").onclick = () => {
+  if (!rp) return; const v = $("rvid");
+  if (rp.paused) { if (rNow() >= recFrames.at(-1).t) { rp.shown.clear(); rp.clock = 0; if (rp.useVid) v.currentTime = 0; } rp.paused = false; $("rplay").textContent = "Pause"; if (rp.useVid && !rp.frozen) v.play().catch(() => {}); }
+  else { rp.paused = true; $("rplay").textContent = "Play"; if (rp.useVid) v.pause(); }
+};
+$("rslow").onclick = () => { if (!rp) return; rp.rate = rp.rate === 1 ? 0.5 : 1; $("rvid").playbackRate = rp.rate; $("rslow").textContent = rp.rate === 1 ? "½ speed" : "Normal speed"; };
+$("rworst").onclick = () => { if (!rp) return; const r = worstRep(); if (!r) { $("rcue").textContent = "Every rep was clean. Nice."; return; } rp.paused = false; rp.clock = r.t; if (rp.useVid) $("rvid").currentTime = r.t / 1000; freeze(r); };
+$("rback").onclick = () => { closeReplay(); $("summary").hidden = false; };
 
 render();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
