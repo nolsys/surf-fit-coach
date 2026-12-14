@@ -1,10 +1,31 @@
 {
-  "_help": "Paste an ElevenLabs voice_id for each coach, then run the 'Record coach voices' action on GitHub. Leave one blank to keep the phone voice for that coach.",
-  "tia":   { "voice_id": "" },
-  "kai":   { "voice_id": "" },
-  "dave":  { "voice_id": "" },
-  "aroha": { "voice_id": "" },
-  "nutz":  { "voice_id": "", "style": 0.6 },
-  "sarge": { "voice_id": "", "style": 0.5 },
-  "unit7": { "voice_id": "", "stability": 0.8 }
+ "_help": "Voice IDs from ElevenLabs. Katie, Hemi and Coach Peter are premium voices and need the Starter plan. Run the 'Record coach voices' action on GitHub after adding the ELEVENLABS_API_KEY secret.",
+ "tia": {
+  "voice_id": "Rq89IFIyuhC6zYJtmBdL",
+  "name": "Katie - Kiwi, New Zealand"
+ },
+ "kai": {
+  "voice_id": "BHhU6fTKdSX6bN7T1tpz",
+  "name": "Hemi - Chill, Laid-back and Youthful"
+ },
+ "dave": {
+  "voice_id": "jN2McCabcGjLjFPV2dzJ",
+  "name": "Coach Peter - New Zealand"
+ },
+ "aroha": {
+  "voice_id": "I9VVAGGSjpxHJqji4rzb",
+  "name": "Kim - friendly and descriptive"
+ },
+ "nutz": {
+  "voice_id": "",
+  "style": 0.6
+ },
+ "sarge": {
+  "voice_id": "",
+  "style": 0.5
+ },
+ "unit7": {
+  "voice_id": "",
+  "stability": 0.8
+ }
 }
