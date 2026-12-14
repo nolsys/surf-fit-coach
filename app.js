@@ -1,4 +1,5 @@
 // Surf Fit Coach — plan, logging and live camera form coaching for surfers.
+import { COACHES, LOOK_OPTIONS, coachById, line, avatar } from "./coaches.js";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
 const $ = id => document.getElementById(id);
@@ -7,6 +8,11 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
 };
+
+/* ---------------- Coach ---------------- */
+let coachSel = store.get("sfc-coach", null);
+const C = () => coachById(coachSel?.id || "tia");
+const myLook = () => ({ ...(C().look || {}), ...(coachSel?.look || {}) });
 
 /* ---------------- Plan ---------------- */
 // [id, name, sets, reps, rest seconds, live coach key or null, cue]
@@ -48,7 +54,7 @@ const HIST = store.get("sfc-form", []);
 
 function renderToday() {
   const p = PLAN[dayIdx], date = ymd(now);
-  let h = `<header><div><h1>Surf Fit Coach</h1><div class="sub">Live form coaching for surfers</div></div></header>
+  let h = `<header><div><h1>Surf Fit Coach</h1><div class="sub">Live form coaching for surfers</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Coach<br><b>${esc(C().name)}</b></span></button></header>
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
   <div class="banner"><div>${p.d}</div><h2>${esc(p.name)}</h2></div>`;
   if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>Surf, mobility or rest. Recovery is training too.</p></div>`;
@@ -102,12 +108,13 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "coachchip") { openPicker(); return; }
   if (b.dataset.tab) { tab = b.dataset.tab; render(); scrollTo(0, 0); return; }
   if (b.dataset.day) { dayIdx = +b.dataset.day; render(); return; }
   if (b.dataset.live) { openCoach(b.dataset.live); return; }
   if (b.classList.contains("tick")) {
     const r = LOG[b.dataset.k] ||= { s: [] }, v = r.s[b.dataset.i] ||= {}; v.d = !v.d; store.set("sfc-log", LOG);
-    b.setAttribute("aria-pressed", v.d); if (v.d) say(`Set ${+b.dataset.i + 1} done. Rest up.`);
+    b.setAttribute("aria-pressed", v.d); if (v.d) say(line(C(), "setDone", { n: +b.dataset.i + 1 }));
   }
 });
 
@@ -122,7 +129,7 @@ function pickVoice() {
   const saved = store.get("sfc-voice", ""); const mine = saved && vs.find(v => v.voiceURI === saved || v.name === saved);
   if (mine) return (_voice = mine);
   const score = v => (/premium|enhanced|natural|neural/i.test(v.name) ? 10 : 0) + (/en[-_](NZ|AU)/i.test(v.lang) ? 4 : 0)
-    + (/karen|catherine|lee|samantha|ava|serena|moira|daniel|google uk english female/i.test(v.name) ? 3 : 0) + (/compact|eloquence|fred|albert|zarvox|whisper|bad news|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|wobble/i.test(v.name) ? -20 : 0);
+    + (/karen|catherine|lee|samantha|ava|serena|moira|daniel|google uk english female/i.test(v.name) ? 3 : 0) + ((C().voice.gender === "f" ? /karen|catherine|samantha|ava|serena|moira|susan|kathy|tessa|fiona|karen|female|zoe|allison/i : /lee|daniel|gordon|aaron|arthur|oliver|tom|fred|male|rishi|evan|nathan/i).test(v.name) ? 6 : 0) + (/compact|eloquence|fred|albert|zarvox|whisper|bad news|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|wobble/i.test(v.name) ? -20 : 0);
   _voice = vs.sort((a, b) => score(b) - score(a))[0];
   return _voice;
 }
@@ -136,7 +143,7 @@ function say(t, force) {
   const n = performance.now(); if (!force && n - lastSaid < 2200) return; lastSaid = n;
   speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t);
   const v = pickVoice(); if (v) u.voice = v;
-  u.rate = 0.95; u.pitch = 1.05; u.volume = 1; speechSynthesis.speak(u);
+  const vc = C().voice; u.rate = 0.95 * (vc.rate || 1); u.pitch = Math.min(2, Math.max(0.1, vc.pitch || 1)); u.volume = 1; speechSynthesis.speak(u);
 }
 
 /* ---------------- Faults: what we see, the likely cause, what to work on ---------------- */
@@ -307,7 +314,7 @@ function makePopup() {
 const MAKERS = { squat: makeSquat, hinge: makeHinge, pushup: makePushup, popup: makePopup };
 
 /* ---------------- Live coach screen ---------------- */
-let landmarker = null, stream = null, facing = "user", raf = 0, curEx = "squat", an = null, running = false;
+let introDone = false, landmarker = null, stream = null, facing = "user", raf = 0, curEx = "squat", an = null, running = false;
 let reps = 0, setFaults = {}, cleanReps = 0, lastCue = "", lastTs = -1;
 const vid = $("vid"), cv = $("cv"), ctx = cv.getContext("2d");
 $("exsel").innerHTML = Object.entries(LIVE).map(([k, n]) => `<option value="${k}">${n}</option>`).join("");
@@ -332,7 +339,7 @@ async function startCamera() {
 async function openCoach(ex) {
   fillVoices(); curEx = ex; $("exsel").value = ex; $("exname").textContent = LIVE[ex];
   $("coach").hidden = false; $("summary").hidden = true; resetSet();
-  say(`${LIVE[ex]} coach. ${SETUP[ex]}`, true);
+  say(`${introDone ? LIVE[ex] + "." : line(C(), "intro")} ${SETUP[ex]}`, true); introDone = true; $("cav").innerHTML = avatar(C(), myLook());
   try { await Promise.all([loadModel(), startCamera()]); $("meter").textContent = "Ready"; loop(); }
   catch (err) {
     $("cue").textContent = location.protocol !== "https:" && location.hostname !== "localhost"
@@ -370,13 +377,13 @@ function loop() {
   if (recT0) recFrames.push({ t: t - recT0, lm: lm.map(p => [p.x, p.y, p.visibility ?? 1]) });
   const out = an.frame(lm, t);
   $("meter").textContent = out.meter || "";
-  if (out.cue && out.cue !== lastCue) { lastCue = out.cue; $("cue").textContent = FAULTS[out.cue].cue; $("cue").className = "cue bad"; say(FAULTS[out.cue].cue); }
+  if (out.cue && out.cue !== lastCue) { lastCue = out.cue; $("cue").textContent = FAULTS[out.cue].cue; $("cue").className = "cue bad"; say(line(C(), "fault", {}, out.cue) || FAULTS[out.cue].cue); }
   if (out.repDone) {
     reps++; $("reps").textContent = reps; lastCue = "";
     const f = out.repDone.faults; f.forEach(k => setFaults[k] = (setFaults[k] || 0) + 1);
     if (recT0) recReps.push({ n: reps, t: Math.max(0, t - recT0 - (curEx === "popup" ? 0 : out.repDone.up)), faults: f.slice() });
     if (!f.length) cleanReps++;
-    const msg = f.length ? `${reps}. Nearly. ${FAULTS[f[0]].cue}` : `${reps}. ${praise()}${out.repDone.label ? ", " + out.repDone.label : ""}`;
+    const msg = f.length ? `${reps}. ${line(C(), "nearly")} ${line(C(), "fault", {}, f[0]) || FAULTS[f[0]].cue}` : `${reps}. ${line(C(), "praise")}${out.repDone.label ? ", " + out.repDone.label : ""}`;
     $("cue").textContent = f.length ? FAULTS[f[0]].cue : (out.repDone.label || "Good rep"); $("cue").className = f.length ? "cue bad" : "cue";
     say(msg, true);
   }
@@ -394,7 +401,7 @@ function finishSet() {
     <p class="note">A guide from body angles seen by the camera, not a medical assessment.</p>`;
   $("summary").hidden = false;
   const top = issues[0];
-  say(top ? `Nice work. ${reps} reps, ${score} percent clean. One thing to work on: ${FAULTS[top.key].title.toLowerCase()}. ${FAULTS[top.key].cause}` : `Awesome. ${reps} reps, all clean. Great set.`, true);
+  say(top ? line(C(), "summaryIssue", { reps, score, issue: FAULTS[top.key].title.toLowerCase(), cause: FAULTS[top.key].cause }) : line(C(), "summaryClean", { reps }), true);
   $("again").onclick = () => { $("summary").hidden = true; resetSet(); };
   $("done").onclick = closeCoach;
   $("replayBtn").onclick = openReplay;
@@ -403,11 +410,36 @@ $("go").onclick = () => {
   if (running) return finishSet();
   if (!("speechSynthesis" in window)) {} else speechSynthesis.speak(new SpeechSynthesisUtterance("")); // unlock iOS speech
   resetSet(); running = true; $("go").textContent = "End set"; $("summary").hidden = true; startRec();
-  say("Go", true);
+  say(line(C(), "go"), true);
 };
 $("close").onclick = closeCoach;
 $("flip").onclick = async () => { facing = facing === "user" ? "environment" : "user"; try { await startCamera(); } catch {} };
 $("exsel").onchange = e => { curEx = e.target.value; $("exname").textContent = LIVE[curEx]; resetSet(); say(SETUP[curEx], true); };
+
+/* ---------------- Coach picker ---------------- */
+let pk = null;
+function openPicker(first) {
+  pk = { id: coachSel?.id || "tia", look: { ...(coachSel?.look || {}) }, first: !!first };
+  $("picker").hidden = false; drawPicker();
+}
+function drawPicker() {
+  const c = coachById(pk.id), look = { ...(c.look || {}), ...pk.look };
+  const sw = (k, vals) => `<div class="prow"><span>${{ hairColour: "Hair colour", skin: "Skin", suit: "Wetsuit" }[k]}</span><div class="sws">${vals.map(v => `<button class="sw" data-k="${k}" data-v="${v}" aria-label="${k} ${v}" aria-pressed="${look[k] === v}" style="background:${v}"></button>`).join("")}</div></div>`;
+  const ch = (k, vals, label) => `<div class="prow"><span>${label}</span><div class="sws">${vals.map(v => `<button class="pchip" data-k="${k}" data-v="${v}" aria-pressed="${look[k] === v}">${v}</button>`).join("")}</div></div>`;
+  $("picker").innerHTML = `<div class="pin"><h2>${pk.first ? "Pick your coach" : "Your coach"}</h2><p class="muted">They watch every rep, call your cues and cheer you on. Swap any time.</p>
+    <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><div class="tag">${esc(c.tag)}</div><p>${esc(c.desc)}</p><button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button></div></div>
+    ${c.custom ? `<div class="card">${ch("hair", LOOK_OPTIONS.hair, "Hair")}${sw("hairColour", LOOK_OPTIONS.hairColour)}${sw("skin", LOOK_OPTIONS.skin)}${ch("build", LOOK_OPTIONS.build, "Build")}${sw("suit", LOOK_OPTIONS.suit)}</div>` : ""}
+    <div class="pgrid">${COACHES.map(x => `<button class="pcard" data-coach="${x.id}" aria-pressed="${x.id === pk.id}"><span class="cav">${avatar(x, x.id === pk.id ? look : null)}</span><b>${esc(x.name)}</b><span class="muted">${esc(x.tag)}</span></button>`).join("")}</div>
+    <div class="row" style="position:sticky;bottom:0;background:var(--bg);padding:12px 0"><button class="btn coral" id="psave">Train with ${esc(c.name)}</button>${pk.first ? "" : `<button class="btn ghost" id="pclose">Cancel</button>`}</div></div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#picker button"); if (!b || !pk) return;
+  if (b.dataset.coach) { pk.id = b.dataset.coach; pk.look = {}; drawPicker(); return; }
+  if (b.dataset.k) { pk.look[b.dataset.k] = b.dataset.v; drawPicker(); return; }
+  if (b.id === "phear") { const keep = coachSel; coachSel = { id: pk.id, look: pk.look }; _voice = null; say(line(C(), "intro"), true); coachSel = keep; _voice = null; return; }
+  if (b.id === "psave") { coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); say(line(C(), "go"), true); return; }
+  if (b.id === "pclose") { $("picker").hidden = true; pk = null; }
+});
 
 /* ---------------- Replay: your set played back with the correct position drawn over it ---------------- */
 let recDim = [720, 1280], recT0 = 0, recFrames = [], recReps = [], mr = null, recChunks = [], recURL = null, recMirror = false;
@@ -497,4 +529,5 @@ $("rworst").onclick = () => { if (!rp) return; const r = worstRep(); if (!r) { $
 $("rback").onclick = () => { closeReplay(); $("summary").hidden = false; };
 
 render();
+if (!coachSel) openPicker(true);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
