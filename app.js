@@ -99,7 +99,14 @@ const LIB = [
  ["ankle","Knee-to-wall ankle mobility","mobility","body",2,"10/side",30,null,"Drive the knee past the toes, heel down.","strength"],
  ["hipopen","90/90 hip switches","mobility","body",2,"8/side",30,null,"Open hips for low stances.","strength"],
  ["tspine","Thoracic rotations","mobility","body",2,"10/side",30,null,"Rotation for turns and paddling.","strength"],
- ["circuit","Finisher: swings, burpees, mountain climbers","conditioning","body",1,"10 min",60,null,"40 s on, 20 s off.","power"]
+ ["circuit","Finisher: swings, burpees, mountain climbers","conditioning","body",1,"10 min",60,null,"40 s on, 20 s off.","power"],
+ ["burpee","Burpees","conditioning","body",4,"10",45,null,"Chest to floor, jump at the top.","power"],
+ ["climber","Mountain climbers","conditioning","body",3,"40 s",30,null,"Hips low, knees fast.","power"],
+ ["bikeint","Bike or rower sprints","conditioning","gym",1,"8 x 20 s",60,null,"All out 20 s, easy 40 s.","power"],
+ ["sled","Sled push","conditioning","gym",4,"20 m",90,null,"Low angle, drive the legs.","power"],
+ ["dbcomplex","Dumbbell complex","conditioning","db",3,"6 each",90,null,"Deadlift, row, clean, press, squat. No putting it down.","power"],
+ ["skater","Skater hops","conditioning","body",3,"30 s",30,null,"Side to side, stick each one.","power"],
+ ["zone2","Easy run, bike or swim","conditioning","body",1,"20-40 min",0,null,"Conversational pace. Builds the engine.","strength"]
 ];
 const SESS = {
   lower: ["Lower power + legs", ["lowerPower", "lowerStrength", "lowerStrength", "balance", "core", "mobility", "lowerPower", "core", "balance"]],
@@ -132,14 +139,19 @@ function buildPlan(p) {
   if (goals.has("Stay injury-free") || older) boost.push("mobility");
   const n = { "15 minutes": 3, "30 minutes": 4, "45 minutes": 6, "60 minutes": 7, "90 minutes": 9 }[p.length] || 6;
   const days = +p.days || 3, beginner = p.skillLevel === "Beginner" || p.level === "Beginner";
-  const plan = DN.map(d => ({ d, name: "Surf or rest", rest: true, ex: [] }));
+  const fit = p.focus === "Just getting super fit";
+  if (fit || goals.has("Get super fit") || goals.has("Cardio and endurance") || goals.has("General fitness")) boost.unshift("conditioning");
+  const FITNAME = { lower: "Legs + power", upper: "Upper body", rotation: "Full body + core", full: "Full body", skills: "Conditioning", size: "Upper body size", mobility: "Mobility + core" };
+  const SWAP = { popup: "conditioning", paddle: "upperPull", balance: "core" };
+  const plan = DN.map(d => ({ d, name: fit ? "Rest or active recovery" : "Surf or rest", rest: true, ex: [] }));
   WEEK[days].forEach(([type], wi) => {
-    const [title, slotsBase] = SESS[type];
+    let [title, slotsBase] = SESS[type];
+    if (fit) { title = FITNAME[type]; slotsBase = slotsBase.map(c => SWAP[c] || c); }
     const slots = [...new Set([...boost.slice(0, 2), ...slotsBase])].concat(slotsBase).slice(0, 40);
     const used = new Set(), ex = [];
     for (const cat of slots) {
       if (ex.length >= n) break;
-      const opts = LIB.filter(x => x[2] === cat && eq.has(x[3]) && !used.has(x[0]) && !(young && x[9] === "power" && x[2] === "lowerStrength"));
+      const opts = LIB.filter(x => x[0] !== "circuit" && x[2] === cat && eq.has(x[3]) && !used.has(x[0]) && !(young && x[9] === "power" && x[2] === "lowerStrength"));
       if (!opts.length) continue;
       const pick = opts[(wi + ex.length) % opts.length]; used.add(pick[0]);
       let [id, name, , , sets, reps, rest, live, cue, kind] = pick;
@@ -149,7 +161,7 @@ function buildPlan(p) {
       if (teen && /^5$/.test(reps) && kind === "strength") reps = "8";
       ex.push([id, name, sets, reps, rest, live, cue]);
     }
-    if (goals.has("Get leaner") && n >= 6 && !used.has("circuit")) ex.push(["circuit", "Finisher: swings, burpees, mountain climbers", 1, "10 min", 60, null, "40 s on, 20 s off."]);
+    if ((goals.has("Get leaner") || fit) && n >= 6 && !used.has("circuit")) ex.push(["circuit", "Finisher: swings, burpees, mountain climbers", 1, "10 min", 60, null, "40 s on, 20 s off."]);
     plan[DAYSET[days][wi]] = { d: DN[DAYSET[days][wi]], name: title, ex };
   });
   return plan;
@@ -169,7 +181,7 @@ function renderToday() {
   let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${esc(C().name)}</b></span></button></header>
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
   <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}</div>`;
-  if (p.rest) h += `<div class="card"><h3>Surf or rest</h3><p>Get in the water if there are waves, or take a full rest day. Recovery is training too.</p></div>`;
+  if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p></div>`;
   for (const e of p.ex) {
     const [id, name, sets, reps, rest, live, cue] = e, k = `${date}_${id}`, r = LOG[k] || { s: [] };
     let rows = "";
@@ -659,14 +671,15 @@ function skillLevelOld(ticks) { const t = new Set(ticks || []); const has = lv =
 const OQ = [
   { k: "name", type: "text", title: "What should I call you?", ph: "Your first name" },
   { k: "age", type: "one", title: "How old are you?", opts: ["Under 13", "13 to 17", "18 to 29", "30 to 44", "45 to 59", "60+"] },
-  { k: "skills", type: "rate", title: "How often can you do these?", opts: SKILLS.map(s => s[0]), note: "Be honest. This sets your level and your skill pathway." },
-  { k: "improve", type: "many", title: "Which surf skills do you most want to improve?", opts: ["Paddling and fitness in the water", "Duck diving", "Wave selection and positioning", "Pop-up", "Bottom turn", "Top turn and snaps", "Cutbacks", "Floaters", "Re-entries", "Tube riding", "Airs", "Backhand surfing", "Longboard footwork and noseriding", "Heat strategy"], note: "Pick your top two or three. Your plan and drills will lean towards them." },
-  { k: "comp", type: "one", title: "Do you compete?", opts: COMP },
-  { k: "board", type: "many", title: "What do you usually ride?", opts: ["Soft-top / foamie", "Longboard (9ft+)", "Mid-length or funboard", "Shortboard", "Fish or twin fin", "Step-up or gun", "Bodyboard"], note: "Pick all that you ride. It shapes your drills, like footwork for longboards or power for shortboards." },
-  { k: "breaks", type: "text", title: "Where do you usually surf?", ph: "e.g. Sumner, Taylors Mistake, New Brighton", note: "Your home breaks help your mentor match training and tips to the waves you ride." },
+  { k: "focus", type: "one", title: "What are you training for?", opts: ["Better surfing", "Surfing and all-round fitness", "Just getting super fit"], note: "Pick 'Just getting super fit' if you're not chasing surf skills. Your plan becomes pure fitness: strength, engine and conditioning." },
+  { k: "skills", surf: true, type: "rate", title: "How often can you do these?", opts: SKILLS.map(s => s[0]), note: "Be honest. This sets your level and your skill pathway." },
+  { k: "improve", surf: true, type: "many", title: "Which surf skills do you most want to improve?", opts: ["Paddling and fitness in the water", "Duck diving", "Wave selection and positioning", "Pop-up", "Bottom turn", "Top turn and snaps", "Cutbacks", "Floaters", "Re-entries", "Tube riding", "Airs", "Backhand surfing", "Longboard footwork and noseriding", "Heat strategy"], note: "Pick your top two or three. Your plan and drills will lean towards them." },
+  { k: "comp", surf: true, type: "one", title: "Do you compete?", opts: COMP },
+  { k: "board", surf: true, type: "many", title: "What do you usually ride?", opts: ["Soft-top / foamie", "Longboard (9ft+)", "Mid-length or funboard", "Shortboard", "Fish or twin fin", "Step-up or gun", "Bodyboard"], note: "Pick all that you ride. It shapes your drills, like footwork for longboards or power for shortboards." },
+  { k: "breaks", surf: true, type: "text", title: "Where do you usually surf?", ph: "e.g. Sumner, Taylors Mistake, New Brighton", note: "Your home breaks help your mentor match training and tips to the waves you ride." },
   { k: "weight", type: "number", title: "What do you weigh?", ph: "kg", note: "Used to set your starting weights and track progress. You can skip this." },
   { k: "body", type: "one", title: "Which is closest to your build?", opts: ["Lean and light", "Athletic", "Solid and strong", "Carrying a bit extra"] },
-  { k: "goals", type: "many", title: "What do you want from training?", opts: ["More paddle power", "Faster pop-up", "Stronger turns", "Explosive power", "Get leaner", "Build muscle", "Stay injury-free", "Compete better", "Longboard style"] },
+  { k: "goals", type: "many", title: "What do you want from training?", opts: ["More paddle power", "Faster pop-up", "Stronger turns", "Explosive power", "Get leaner", "Build muscle", "Stay injury-free", "Compete better", "Longboard style", "General fitness", "Cardio and endurance", "Get super fit"] },
   { k: "gear", type: "many", title: "What have you got to train with?", opts: ["Full gym", "Dumbbells or kettlebells", "Resistance bands", "Just my body"] },
   { k: "photos", type: "photos", title: "Show me your gear and space.", note: "Snap your equipment and where you train, so your mentor can fit exercises to what you've got. You can skip this." },
   { k: "days", type: "one", title: "How many days a week can you train?", opts: ["1", "2", "3", "4", "5", "6", "7"], grid: true },
@@ -674,6 +687,8 @@ const OQ = [
   { k: "weak", type: "text", title: "What's the one thing you most want to fix?", ph: "e.g. I'm slow to my feet on bigger waves", chips: ["Slow pop-up", "Weak backhand", "Run out of paddle", "Nerves in heats"] }
 ];
 let ob = null;
+const fitOnly = a => (a || {}).focus === "Just getting super fit";
+const skipQ = i => OQ[i] && OQ[i].surf && fitOnly(ob.a);
 function openOnb() { ob = { step: -1, a: { goals: [], gear: [] } }; $("onb").hidden = false; drawOnb(); }
 function drawOnb() {
   const el = $("onb");
@@ -705,8 +720,8 @@ function showSummary() {
   $("onb").hidden = false;
   $("onb").innerHTML = `<div class="oq"><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)}</span></div>
     <h2 class="oqt">${p.name ? esc(p.name) + ", here's" : "Here's"} your starting point.</h2>
-    <div class="card"><div class="muted">Surf level</div><div class="big" style="font-size:34px">${esc(p.level)}</div>${p.level !== p.skillLevel ? `<div class="muted">Skills: ${esc(p.skillLevel)}</div>` : ""}${p.age === "13 to 17" ? `<div class="muted">For school surfing, that's around NCEA ${esc(p.ncea)}</div>` : ""}
-      ${next.length ? `<p style="margin:10px 0 4px"><b>Next skills to unlock</b></p><ul style="margin:0;padding-left:18px">${next.map(s => `<li>${esc(s[0])}</li>`).join("")}</ul>` : `<p>You've ticked every skill on the pathway. Now it's about sharpening it under pressure: heat strategy, wave selection and power.</p>`}</div>
+    ${fitOnly(p) ? `<div class="card"><div class="muted">Your focus</div><div class="big" style="font-size:34px">Get super fit</div><p style="margin:8px 0 0">Strength, power and a big engine. You can add surf skills any time.</p></div>` : `<div class="card"><div class="muted">Surf level</div><div class="big" style="font-size:34px">${esc(p.level)}</div>${p.level !== p.skillLevel ? `<div class="muted">Skills: ${esc(p.skillLevel)}</div>` : ""}${p.age === "13 to 17" ? `<div class="muted">For school surfing, that's around NCEA ${esc(p.ncea)}</div>` : ""}
+      ${next.length ? `<p style="margin:10px 0 4px"><b>Next skills to unlock</b></p><ul style="margin:0;padding-left:18px">${next.map(s => `<li>${esc(s[0])}</li>`).join("")}</ul>` : `<p>You've ticked every skill on the pathway. Now it's about sharpening it under pressure: heat strategy, wave selection and power.</p>`}</div>`}
     ${(p.improve || []).length ? `<div class="card"><div class="muted">Working on</div><p style="margin:6px 0 0">${esc(p.improve.join(", "))}</p></div>` : ""}<div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${p.length ? ", " + esc(p.length) + " a session" : ""}${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase()) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}${(p.board || []).length ? " Rides: " + esc(p.board.join(", ").toLowerCase()) + "." : ""}${p.breaks ? " Home breaks: " + esc(p.breaks) + "." : ""}</p></div>
     <button class="btn coral obig" id="odone">Start training with ${esc(C().name)}</button></div>`;
   ob = { step: OQ.length, a: {} };
@@ -721,6 +736,7 @@ function obNext() {
   const q = OQ[ob.step];
   if (q && (q.type === "text" || q.type === "number")) ob.a[q.k] = ($("oval")?.value || "").trim();
   ob.step++;
+  while (skipQ(ob.step)) ob.step++;
   if (ob.step >= OQ.length) {
     const lv = skillLevel(ob.a.skills);
     const ci = COMP.indexOf(ob.a.comp);
@@ -734,7 +750,7 @@ document.addEventListener("click", e => {
   if (b.id === "ostart") { $("onb").hidden = true; ob = null; openPicker(true); return; }
   if (b.id === "odone") { $("onb").hidden = true; ob = null; PLAN = buildPlan(profile); render(); return; }
   if (b.id === "ologin") { b.textContent = "Accounts are coming soon. Get started for now."; return; }
-  if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else ob.step--; drawOnb(); return; }
+  if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else { ob.step--; while (ob.step > 0 && skipQ(ob.step)) ob.step--; } drawOnb(); return; }
   if (b.id === "onext") { obNext(); return; }
   const q = OQ[ob.step];
   if (b.classList.contains("rbtn")) { const o = q.opts[+b.dataset.i]; ob.a.skills = { ...(ob.a.skills && !Array.isArray(ob.a.skills) ? ob.a.skills : {}), [o]: +b.dataset.r }; const y = window.scrollY, el = $("onb"), st = el.scrollTop; drawOnb(); el.scrollTop = st; return; }
