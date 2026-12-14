@@ -547,12 +547,16 @@ const SKILLS = [
   ["Duck dive under bigger waves", 1], ["Take off on the shoulder and angle down the face", 1], ["Pop up in one move, no knees", 1], ["Trim to speed up and slow down", 1], ["Bottom turn and top turn, forehand and backhand", 1], ["Kick out the back to finish a ride", 1],
   ["Read the peak and sit in the right spot", 2], ["Catch the best set waves consistently", 2], ["Turns with speed, power and flow", 2], ["Link two manoeuvres on one wave (cutback, floater, re-entry)", 2]
 ];
-const LEVELS = ["Developing", "Proficient", "Accomplished"], NCEA = ["Achieved", "Merit", "Excellence"];
+const LEVELS = ["Beginner", "Intermediate", "Advanced"], NCEA = ["Achieved", "Merit", "Excellence"];
+const COMP = ["I don't compete", "Local and school contests", "National contests", "Qualifying Series (QS)", "Challenger Series", "Championship Tour"];
+const COMP_LEVEL = [null, null, "Competition surfer", "QS surfer", "Challenger Series surfer", "Pro"];
 function skillLevel(ticks) { const t = new Set(ticks || []); const has = lv => SKILLS.filter(s => s[1] === lv).every(s => t.has(s[0])); const most = lv => SKILLS.filter(s => s[1] === lv).filter(s => t.has(s[0])).length >= Math.ceil(SKILLS.filter(s => s[1] === lv).length * 0.7); return most(2) && has(1) ? 2 : most(1) ? 1 : 0; }
 const OQ = [
   { k: "name", type: "text", title: "What should I call you?", ph: "Your first name" },
   { k: "age", type: "one", title: "How old are you?", opts: ["Under 13", "13 to 17", "18 to 29", "30 to 44", "45 to 59", "60+"] },
   { k: "skills", type: "many", title: "Tick everything you can do in the surf.", opts: SKILLS.map(s => s[0]), note: "Be honest. This sets your level and your skill pathway." },
+  { k: "comp", type: "one", title: "Do you compete?", opts: COMP },
+  { k: "breaks", type: "text", title: "Where do you usually surf?", ph: "e.g. Sumner, Taylors Mistake, New Brighton", note: "Your home breaks help your mentor match training and tips to the waves you ride." },
   { k: "weight", type: "number", title: "What do you weigh?", ph: "kg", note: "Used to set your starting weights and track progress. You can skip this." },
   { k: "body", type: "one", title: "Which is closest to your build?", opts: ["Lean and light", "Athletic", "Solid and strong", "Carrying a bit extra"] },
   { k: "goals", type: "many", title: "What do you want from training?", opts: ["More paddle power", "Faster pop-up", "Stronger turns", "Explosive power", "Get leaner", "Build muscle", "Stay injury-free", "Compete better", "Longboard style"] },
@@ -588,13 +592,13 @@ function drawOnb() {
     <button class="btn coral obig" id="onext">${ob.step === OQ.length - 1 ? "Build my plan" : (q.type === "number" || q.type === "photos") && !(v && v.length) ? "Skip for now" : "Next"}</button></div>`;
 }
 function showSummary() {
-  const p = profile, lv = LEVELS.indexOf(p.level), next = SKILLS.filter(s => !(p.skills || []).includes(s[0])).sort((x, y) => x[1] - y[1]).slice(0, 3);
+  const p = profile, next = SKILLS.filter(s => !(p.skills || []).includes(s[0])).sort((x, y) => x[1] - y[1]).slice(0, 3);
   $("onb").hidden = false;
   $("onb").innerHTML = `<div class="oq"><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)}</span></div>
     <h2 class="oqt">${p.name ? esc(p.name) + ", here's" : "Here's"} your starting point.</h2>
-    <div class="card"><div class="muted">Surf level</div><div class="big" style="font-size:34px">${esc(p.level)}</div><div class="muted">Matches NCEA surfing ${esc(p.ncea)}</div>
-      ${next.length ? `<p style="margin:10px 0 4px"><b>Next skills to unlock</b></p><ul style="margin:0;padding-left:18px">${next.map(s => `<li>${esc(s[0])}</li>`).join("")}</ul>` : `<p>You've ticked every skill. Time to sharpen it for competition.</p>`}</div>
-    <div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase()) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}</p></div>
+    <div class="card"><div class="muted">Surf level</div><div class="big" style="font-size:34px">${esc(p.level)}</div>${p.level !== p.skillLevel ? `<div class="muted">Skills: ${esc(p.skillLevel)}</div>` : ""}${p.age === "13 to 17" ? `<div class="muted">For school surfing, that's around NCEA ${esc(p.ncea)}</div>` : ""}
+      ${next.length ? `<p style="margin:10px 0 4px"><b>Next skills to unlock</b></p><ul style="margin:0;padding-left:18px">${next.map(s => `<li>${esc(s[0])}</li>`).join("")}</ul>` : `<p>You've ticked every skill on the pathway. Now it's about sharpening it under pressure: heat strategy, wave selection and power.</p>`}</div>
+    <div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase()) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}${p.breaks ? " Home breaks: " + esc(p.breaks) + "." : ""}</p></div>
     <button class="btn coral obig" id="odone">Start training with ${esc(C().name)}</button></div>`;
   ob = { step: OQ.length, a: {} };
   say(line(C(), "go"), true);
@@ -610,7 +614,8 @@ function obNext() {
   ob.step++;
   if (ob.step >= OQ.length) {
     const lv = skillLevel(ob.a.skills);
-    profile = { ...ob.a, level: LEVELS[lv], ncea: NCEA[lv], created: ymd(new Date()) }; store.set("sfc-profile", profile);
+    const ci = COMP.indexOf(ob.a.comp);
+    profile = { ...ob.a, skillLevel: LEVELS[lv], level: (ci >= 2 && COMP_LEVEL[ci]) || LEVELS[lv], ncea: NCEA[lv], created: ymd(new Date()) }; store.set("sfc-profile", profile);
     showSummary(); return;
   }
   drawOnb();
