@@ -167,7 +167,18 @@ function buildPlan(p) {
   return plan;
 }
 
-const LIVE = { squat: "Squat", hinge: "Hinge / RDL", pushup: "Push-up", popup: "Surf pop-up" };
+const LIVE = { squat: "Squat", hinge: "Hinge / RDL", pushup: "Push-up", popup: "Surf pop-up",
+  jump: "Jumps", lunge: "Lunge / split squat", swing: "Kettlebell swing", press: "Press", pull: "Pull / row", raise: "Lateral raise",
+  burpee: "Burpee", climber: "Mountain climbers", slam: "Med ball slam", rotate: "Rotation", hip9090: "90/90 hips", plank: "Plank hold",
+  deadbug: "Dead bug", kneeraise: "Knee raise", balance: "Single-leg balance", calf: "Calf raise", paddle: "Paddle / swimmers", ankle: "Ankle mobility",
+  t_row: "Row intervals", t_sprint: "Sprint intervals", t_sled: "Sled push", t_circuit: "Finisher circuit", t_zone2: "Easy cardio", t_complex: "Dumbbell complex", t_steps: "Footwork drill" };
+const EXLIVE = { goblet: "squat", backsq: "squat", bwsquat: "squat", bandsq: "squat", squat: "squat", boxjump: "jump", jumpsq: "jump", broad: "jump", bounds: "jump", skater: "jump",
+  splitsq: "lunge", lunge: "lunge", rdl: "hinge", trapdl: "hinge", sldl: "hinge", kbswing: "swing", pushup: "pushup", expush: "pushup", dbpress: "press", incline: "press", bandpress: "press",
+  pullup: "pull", pullup2: "pull", latpd: "pull", dbrow: "pull", row: "pull", bandrow: "pull", invrow: "pull", facepull: "pull", lateral: "raise", popup: "popup", popupburpee: "popup",
+  burpee: "burpee", climber: "climber", medslam: "slam", slam: "slam", rotthrow: "rotate", chop: "rotate", russian: "rotate", tspine: "rotate", hipopen: "hip9090", plank: "plank", copen: "plank",
+  deadbug: "deadbug", kneeraise: "kneeraise", slbalance: "balance", calf: "calf", paddlepull: "paddle", swimmer: "paddle", ankle: "ankle", crossstep: "t_steps",
+  rowerg: "t_row", bikeint: "t_sprint", sled: "t_sled", circuit: "t_circuit", zone2: "t_zone2", dbcomplex: "t_complex" };
+const liveFor = (id, given) => EXLIVE[id] || given || null;
 
 const now = new Date();
 const todayIdx = (now.getDay() + 6) % 7;
@@ -191,14 +202,15 @@ function renderToday() {
     }
     h += `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>${esc(name)}</h3><span class="tag">${sets} × ${esc(reps)}</span></div>
       <div class="muted">${esc(cue)} Rest ${rest}s.</div>
-      <div class="row">${live ? `<button class="btn coral" data-live="${live}">🎥 Coach me live</button>` : ""}<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a></div>
+      <div class="row">${liveFor(id, live) ? `<button class="btn coral" data-live="${liveFor(id, live)}">🎥 Coach me live</button>` : ""}<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a></div>
       <div class="sets">${rows}</div></div>`;
   }
   return h;
 }
 function renderCoachTab() {
   return `<header><div><h1>Live coach</h1><div class="sub">Prop your phone up, step back, and lift. The coach watches and talks.</div></div></header>
-  ${Object.entries(LIVE).map(([k, n]) => `<div class="card"><h3>${n}</h3><div class="muted">${esc(SETUP[k])}</div><div class="row"><button class="btn coral" data-live="${k}">Start coach</button></div></div>`).join("")}
+  <div class="card"><h3>Pick a movement</h3><div class="muted">Every exercise in your plan has a live coach. Cardio pieces use a talking interval timer.</div>
+  <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(LIVE).map(([k, n]) => `<button class="btn ${k.startsWith("t_") ? "ghost" : ""}" data-live="${k}">${esc(n)}</button>`).join("")}</div></div>
   <div class="card"><h3>Coach voice</h3><div class="muted">Pick the voice that sounds best to you. Voices you download in iPhone Settings, Accessibility, Read &amp; Speak, Voices show up here.</div>
   <div class="row"><select id="vsel" aria-label="Coach voice" style="height:44px;border-radius:10px;font:600 16px Barlow;padding:0 10px;flex:1;min-width:0"></select><button class="btn" id="vtest">Test</button></div></div>
   <p class="note">The coach is a guide based on body angles from your camera, not a medical assessment. Video stays on your phone.</p>`;
@@ -285,14 +297,60 @@ const FAULTS = {
   slowPop: { cue: "Faster pop-up", title: "Slow pop-up", cause: "Took over a second from push to stance. In the surf that is a missed wave.", fix: "Pop-up drills off a count, hip flexor stretches, explosive push-ups." },
   narrow: { cue: "Wider stance", title: "Stance too narrow", cause: "Feet landed close together, which kills balance on the board.", fix: "Mark your stance width on the floor and land on it." },
   stiff: { cue: "Bend your knees", title: "Landing with straight legs", cause: "Knees stayed nearly straight in the stance. You need a low, loaded stance to ride.", fix: "Pop-up into a 3-second low stance hold." },
+  stiffLand: { cue: "Land soft", title: "Stiff landings", cause: "Knees stayed nearly straight on landing. That sends the force through your joints instead of your muscles.", fix: "Snap-down drills, jump and stick for 2 seconds, smaller jumps until it's quiet." },
+  lungeShallow: { cue: "Drop the back knee", title: "Lunges too shallow", cause: "The front knee didn't reach about 90 degrees.", fix: "Split squat holds at the bottom, use a pad under the back knee as a target." },
+  lungeLean: { cue: "Stay tall", title: "Leaning forward in the lunge", cause: "Torso tipped forward. Usually tight hip flexors on the back leg or a weak trunk.", fix: "Hip flexor stretch, lighter load, hold weights at your sides." },
+  swingSquat: { cue: "Hips back, not down", title: "Squatting the swing", cause: "Knees bent a lot. The swing should be a hinge: hips back, then snap.", fix: "Hip hinge drill to a wall, kettlebell deadlifts, then swings." },
+  noSnap: { cue: "Snap the hips", title: "Weak hip snap", cause: "The bell didn't float to chest height, so the hips aren't driving it.", fix: "Glute squeeze at the top, lighter bell, think 'hips throw it'." },
+  pullHalf: { cue: "Full stretch", title: "Not straightening the arms", cause: "Arms didn't fully straighten between reps, so the lats skip the stretch.", fix: "Pause with straight arms each rep, drop the load a little." },
+  pullShort: { cue: "Pull higher", title: "Short pulls", cause: "Elbows didn't bend past 90 degrees. The top of the pull is where paddle strength is built.", fix: "Pause at the top for a second, use a band for help on pull-ups." },
+  swinging: { cue: "Stay still", title: "Swinging the body", cause: "The torso rocked a lot during the rep, so momentum is doing the work.", fix: "Slower reps, lighter load, brace your core before each pull." },
+  pressHalf: { cue: "Lower all the way", title: "Half-range presses", cause: "Elbows didn't bend to about 90 degrees at the bottom.", fix: "3-second lowering, lighter load, touch the chest each rep." },
+  lockout: { cue: "Lock out at the top", title: "Not finishing the press", cause: "Arms didn't straighten at the top.", fix: "Press to full arm length every rep, squeeze at the top." },
+  raiseHigh: { cue: "Stop at shoulder height", title: "Raising too high", cause: "Arms went well above shoulder height, which shifts the work to the traps.", fix: "Lighter weights, stop at shoulder level, slight bend in the elbows." },
+  armsOnly: { cue: "Use your whole body", title: "Arms doing the work", cause: "Hips and trunk barely moved, so the power came from the arms alone.", fix: "Start the move from the hips. Think 'hips, then trunk, then arms'." },
+  noReach: { cue: "Reach tall first", title: "Not reaching overhead", cause: "The ball didn't go above the head before the slam, so there's less range to build power.", fix: "Rise onto your toes and reach as high as you can every rep." },
+  noTurn: { cue: "Turn the shoulders", title: "Not rotating", cause: "Shoulders stayed square while the arms moved side to side.", fix: "Follow your hands with your chest. Rotate through the ribs." },
+  kneesHigher: { cue: "Knees higher", title: "Short knee raises", cause: "Knees didn't come above hip height.", fix: "Slow raises, curl the pelvis up at the top, bent-knee holds." },
+  tooFast: { cue: "Slow it down", title: "Rushing reps", cause: "Reps were very quick, so control drops off.", fix: "Count 2 seconds each way." },
+  wobble: { cue: "Steady, eyes on one spot", title: "Wobbling", cause: "Your hips moved around a lot while balancing.", fix: "Fix your eyes on a point, squeeze the standing glute, shorter holds." },
+  footDown: { cue: "Lift that foot", title: "Foot touching down", cause: "Both feet were on the floor during the balance.", fix: "Hold a wall lightly at first, build up to 30 seconds." },
+  calfHalf: { cue: "All the way up", title: "Half calf raises", cause: "Heels didn't rise very high.", fix: "Pause at the top, full stretch at the bottom off a step." },
+  chestDown: { cue: "Lift your chest", title: "Chest staying down", cause: "Chest stayed on the floor, so the upper back isn't working like it does when you paddle.", fix: "Hold a small chest lift between reps, look a metre ahead." },
+  shallowAnkle: { cue: "Knee further forward", title: "Small ankle range", cause: "The knee didn't travel far past the toes.", fix: "Move closer to the wall over time, keep the heel down." },
   hunch: { cue: "Eyes up, chest up", title: "Chest down after the pop-up", cause: "Torso stayed folded over after landing. Eyes and chest lead your line.", fix: "Pop up and look at a mark at head height every rep." }
 };
 const SETUP = {
   squat: "Side-on works best. Face the camera if you want knee tracking checked.",
   hinge: "Side-on, whole body in frame.",
   pushup: "Side-on at floor level, head to feet in frame.",
-  popup: "Side-on, lying on the floor, room to stand up in frame."
+  popup: "Side-on, lying on the floor, room to stand up in frame.",
+  jump: "Side-on, whole body in frame, with room above your head. Face the camera to check knees on landing.",
+  lunge: "Side-on, whole body in frame.",
+  swing: "Side-on, whole body in frame.",
+  press: "Side-on so I can see your elbow bend.",
+  pull: "Side-on so I can see your elbow and back. Your upper body is enough.",
+  raise: "Face the camera, upper body in frame.",
+  burpee: "Side-on, whole body in frame, room to jump.",
+  climber: "Side-on at floor level, head to feet in frame.",
+  slam: "Side-on, whole body in frame, with room above your head.",
+  rotate: "Face the camera, upper body and hips in frame.",
+  hip9090: "Face the camera, sitting, knees in frame.",
+  plank: "Side-on at floor level, head to feet in frame.",
+  deadbug: "Side-on, lying on your back, whole body in frame.",
+  kneeraise: "Side-on, hanging or leaning, hips and knees in frame.",
+  balance: "Face the camera, whole body in frame.",
+  calf: "Side-on, feet in frame.",
+  paddle: "Side-on at floor level, lying face down.",
+  ankle: "Side-on, knee and foot in frame.",
+  t_row: "No camera needed. I'll call the work and rest.", t_sprint: "No camera needed. I'll call the work and rest.", t_sled: "No camera needed. I'll call each push and rest.",
+  t_circuit: "No camera needed. I'll call the work and rest.", t_zone2: "No camera needed. Keep it conversational, I'll check in every five minutes.",
+  t_complex: "No camera needed. I'll call each round and rest.", t_steps: "No camera needed. I'll call each round."
 };
+// Interval timers: [work s, rest s, rounds]
+const TIMERS = { t_row: [30, 30, 10], t_sprint: [20, 40, 8], t_sled: [20, 70, 4], t_circuit: [40, 20, 10], t_zone2: [300, 0, 4], t_complex: [60, 90, 3], t_steps: [60, 30, 3] };
+const UPPER = new Set(["press", "pull", "raise", "rotate", "hip9090"]);
+const UNIT = k => k.startsWith("t_") ? "rounds" : ["plank", "balance"].includes(k) ? "5-second blocks" : "reps";
 
 /* ---------------- Geometry ---------------- */
 const L = { nose: 0, ls: 11, rs: 12, le: 13, re: 14, lw: 15, rw: 16, lh: 23, rh: 24, lk: 25, rk: 26, la: 27, ra: 28, lhe: 29, rhe: 30, lt: 31, rt: 32 };
@@ -435,7 +493,170 @@ function makePopup() {
     }
   };
 }
-const MAKERS = { squat: makeSquat, hinge: makeHinge, pushup: makePushup, popup: makePopup };
+/* Generic cycle counter: a signal goes past `into`, then back past `out` = one rep. */
+function makeCycle(o) {
+  let st = "out", rep = null, lastRep = 0, extremeOut = null;
+  return {
+    frame(lm, t) {
+      const s = side(lm), v = o.sig(s, lm), inn = o.lower ? v < o.into : v > o.into, back = o.lower ? v > o.out : v < o.out;
+      const out = { meter: o.meter(v, s, lm) };
+      if (st === "out") { extremeOut = extremeOut == null ? v : (o.lower ? Math.max(extremeOut, v) : Math.min(extremeOut, v)); }
+      if (st === "out" && inn) { st = "in"; rep = { peak: v, t0: t, tp: t, startOut: extremeOut, d: {} }; extremeOut = null; }
+      if (st === "in") {
+        if (o.lower ? v < rep.peak : v > rep.peak) { rep.peak = v; rep.tp = t; }
+        const c = o.during && o.during(s, lm, rep, v); if (c) out.cue = c;
+        if (back) {
+          st = "out"; const f = (o.end ? o.end(rep, t) : []).filter(Boolean);
+          if (o.minMs && t - lastRep < o.minMs) f.push("tooFast");
+          lastRep = t; out.repDone = { faults: f, up: t - rep.tp };
+        }
+      }
+      return out;
+    }
+  };
+}
+const legLen = s => dist(s.hip, s.an) || 1;
+const torsoRange = rep => (rep.d.tMax ?? 0) - (rep.d.tMin ?? 0);
+const trackTorso = (s, rep) => { const tv = fromVertical(s.sh, s.hip); rep.d.tMax = Math.max(rep.d.tMax ?? tv, tv); rep.d.tMin = Math.min(rep.d.tMin ?? tv, tv); };
+const lineSag = s => { const dx = s.an.x - s.sh.x, dy = s.an.y - s.sh.y, len = Math.hypot(dx, dy) || 1; const yl = Math.abs(dx) > 1 ? s.sh.y + (s.hip.x - s.sh.x) * dy / dx : s.hip.y; return (s.hip.y - yl) / len; };
+const kneeMin = lm => Math.min(ang(P(lm, 23), P(lm, 25), P(lm, 27)), ang(P(lm, 24), P(lm, 26), P(lm, 28)));
+const hipMid = lm => ({ x: (P(lm, 23).x + P(lm, 24).x) / 2, y: (P(lm, 23).y + P(lm, 24).y) / 2 });
+
+function makeJump() {
+  let base = null, st = "ground", land = 0, rep = null;
+  return {
+    frame(lm, t) {
+      const s = side(lm), ay = Math.min(P(lm, 27).y, P(lm, 28).y), L0 = legLen(s), k = kneeMin(lm);
+      if (st === "ground" && k > 160) base = base == null ? ay : base * 0.9 + ay * 0.1;
+      const lift = base == null ? 0 : (base - ay) / L0;
+      const out = { meter: st === "air" ? "Air!" : `Knee ${k | 0}°` };
+      if (st === "ground" && lift > 0.06) { st = "air"; rep = { minK: 180, valgus: 1 }; }
+      else if (st === "air" && lift < 0.03) { st = "land"; land = t; }
+      else if (st === "land") {
+        rep.minK = Math.min(rep.minK, k);
+        if (front(lm)) { const kd = dist(P(lm, 25), P(lm, 26)), ad = dist(P(lm, 27), P(lm, 28)); rep.valgus = Math.min(rep.valgus, kd / (ad || 1)); }
+        if (t - land > 450) { st = "ground"; const f = []; if (rep.minK > 145) f.push("stiffLand"); if (rep.valgus < 0.8) f.push("knees"); out.repDone = { faults: f, up: 450 }; }
+      }
+      return out;
+    }
+  };
+}
+const makeLunge = () => makeCycle({ lower: true, into: 125, out: 155, sig: (s, lm) => kneeMin(lm), meter: v => `Front knee ${v | 0}°`,
+  during: (s, lm, rep) => { trackTorso(s, rep); if (fromVertical(s.sh, s.hip) > 30) return "lungeLean"; },
+  end: rep => [rep.peak > 105 && "lungeShallow", (rep.d.tMax || 0) > 30 && "lungeLean"] });
+const makeSwing = () => makeCycle({ lower: true, into: 130, out: 165, sig: s => ang(s.sh, s.hip, s.kn), meter: v => `Hip ${v | 0}°`,
+  during: (s, lm, rep) => { const k = ang(s.hip, s.kn, s.an); rep.d.k = Math.min(rep.d.k ?? 180, k); rep.d.wr = Math.min(rep.d.wr ?? 1e9, (s.wr.y - s.sh.y) / legLen(s)); if (k < 115) return "swingSquat"; },
+  end: rep => [rep.d.k < 120 && "swingSquat"] });
+function makeSwingFull() { // checks the float after the hips snap
+  const c = makeSwing(); let pending = null, until = 0, hi = 1e9;
+  return { frame(lm, t) {
+    const s = side(lm), out = c.frame(lm, t);
+    if (out.repDone) { pending = out.repDone; until = t + 600; hi = 1e9; delete out.repDone; }
+    if (pending) { hi = Math.min(hi, (s.wr.y - s.sh.y) / legLen(s)); if (t > until) { if (hi > 0.15) pending.faults.push("noSnap"); out.repDone = pending; pending = null; } }
+    return out;
+  } };
+}
+const makePress = () => makeCycle({ lower: true, into: 110, out: 150, sig: s => ang(s.sh, s.el, s.wr), meter: v => `Elbow ${v | 0}°`,
+  end: (rep, t) => [rep.peak > 100 && "pressHalf", rep.startOut != null && rep.startOut < 150 && "lockout"] });
+const makePull = () => makeCycle({ lower: true, into: 115, out: 145, sig: s => ang(s.sh, s.el, s.wr), meter: v => `Elbow ${v | 0}°`,
+  during: (s, lm, rep) => { trackTorso(s, rep); if (torsoRange(rep) > 22) return "swinging"; },
+  end: rep => [rep.peak > 90 && "pullShort", rep.startOut != null && rep.startOut < 140 && "pullHalf", torsoRange(rep) > 22 && "swinging"] });
+const makeRaise = () => makeCycle({ into: 60, out: 30, sig: (s, lm) => (ang(P(lm, 23), P(lm, 11), P(lm, 15)) + ang(P(lm, 24), P(lm, 12), P(lm, 16))) / 2, meter: v => `Arms ${v | 0}°`,
+  during: (s, lm, rep, v) => { trackTorso(s, rep); if (v > 110) return "raiseHigh"; },
+  end: rep => [rep.peak > 110 && "raiseHigh", torsoRange(rep) > 15 && "swinging"], minMs: 900 });
+function makeBurpee() {
+  let st = "stand", rep = null, base = null;
+  return { frame(lm, t) {
+    const s = side(lm), tv = fromVertical(s.sh, s.hip), ay = Math.min(P(lm, 27).y, P(lm, 28).y), L0 = legLen(s);
+    if (st === "stand" && tv < 25) base = base == null ? ay : base * 0.9 + ay * 0.1;
+    const out = { meter: st === "floor" ? "Chest down" : st === "up" ? "Jump!" : "Ready" };
+    if (st === "stand" && tv > 60) { st = "floor"; rep = { sag: 0, jumped: false, t0: t }; }
+    if (st === "floor") { const sg = lineSag(s); rep.sag = Math.max(rep.sag, sg); if (sg > 0.08) out.cue = "sag"; if (tv < 30) { st = "up"; rep.tu = t; } }
+    if (st === "up") { if (base != null && (base - ay) / L0 > 0.05) rep.jumped = true; if (t - rep.tu > 700) { st = "stand"; out.repDone = { faults: [rep.sag > 0.08 && "sag"].filter(Boolean), up: 700, label: rep.jumped ? "" : "" }; } }
+    return out;
+  } };
+}
+function makeClimber() {
+  let last = null, n = 0;
+  return { frame(lm, t) {
+    const l = ang(P(lm, 11), P(lm, 23), P(lm, 25)), r = ang(P(lm, 12), P(lm, 24), P(lm, 26)), s = side(lm), sg = lineSag(s);
+    const out = { meter: `Knee drive ${Math.min(l, r) | 0}°` };
+    if (sg < -0.12) out.cue = "pike";
+    const which = l < 105 && r > 140 ? "l" : r < 105 && l > 140 ? "r" : null;
+    if (which && which !== last) { last = which; n++; if (n % 2 === 0) out.repDone = { faults: sg < -0.12 ? ["pike"] : [], up: 0 }; }
+    return out;
+  } };
+}
+const makeSlam = () => makeCycle({ into: 0.25, out: -0.25, lower: false, sig: (s, lm) => { const wy = (P(lm, 15).y + P(lm, 16).y) / 2, hy = hipMid(lm).y, ny = P(lm, 0).y; return (wy - hy) / ((hy - ny) || 1); },
+  meter: v => v < -1 ? "Reach!" : "Slam!", during: (s, lm, rep) => { rep.d.h = Math.min(rep.d.h ?? 180, ang(s.sh, s.hip, s.kn)); },
+  end: rep => [rep.d.h > 150 && "armsOnly", rep.startOut != null && rep.startOut > -1.05 && "noReach"] });
+function makeRotate(knees) { // counts each turn to a side; checks the shoulders turn, not just the arms
+  let sideNow = 0, n = 0, minRatio = 9;
+  return { frame(lm, t) {
+    const hm = hipMid(lm), hw = dist(P(lm, 23), P(lm, 24)) || 1, sw = dist(P(lm, 11), P(lm, 12));
+    const px = knees ? (P(lm, 25).x + P(lm, 26).x) / 2 : (P(lm, 15).x + P(lm, 16).x) / 2, off = (px - hm.x) / hw;
+    minRatio = Math.min(minRatio, sw / hw);
+    const out = { meter: off > 0.4 ? "→" : off < -0.4 ? "←" : "·" };
+    const now = off > 0.6 ? 1 : off < -0.6 ? -1 : 0;
+    if (now && now !== sideNow) { sideNow = now; n++; out.repDone = { faults: !knees && minRatio > 1.25 ? ["noTurn"] : [], up: 0 }; minRatio = 9; }
+    return out;
+  } };
+}
+function makeHold(check) { // counts 5-second blocks of a held position
+  let t0 = null, bad = 0, all = 0, fk = {};
+  return { frame(lm, t) {
+    const s = side(lm), c = check(s, lm, t), out = { meter: t0 ? `${((t - t0) / 1000).toFixed(0)} s` : "Get into position" };
+    if (c === "notIn") { out.meter = "Get into position"; return out; }
+    if (t0 == null) t0 = t;
+    all++; if (c) { bad++; fk[c] = (fk[c] || 0) + 1; out.cue = c; }
+    const blk = Math.floor((t - t0) / 5000);
+    if (blk > (this.b || 0)) { this.b = blk; const top = Object.entries(fk).sort((x, y) => y[1] - x[1])[0]; out.repDone = { faults: bad / all > 0.25 && top ? [top[0]] : [], up: 0, label: `${blk * 5} s` }; bad = 0; all = 0; fk = {}; }
+    return out;
+  } };
+}
+const makePlank = () => makeHold((s) => { if (fromVertical(s.sh, s.an) < 55) return "notIn"; const sg = lineSag(s); return sg > 0.07 ? "sag" : sg < -0.09 ? "pike" : null; });
+function makeBalance() { let xs = []; return makeHold((s, lm) => {
+  const L0 = legLen(s), up = Math.abs(P(lm, 27).y - P(lm, 28).y) / L0; if (up < 0.06) return "footDown";
+  xs.push(hipMid(lm).x / L0); if (xs.length > 30) xs.shift(); const m = xs.reduce((a, b) => a + b, 0) / xs.length, sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length);
+  return sd > 0.04 ? "wobble" : null; }); }
+const makeDeadbug = () => makeCycle({ into: 150, out: 120, sig: (s, lm) => Math.max(Math.min(ang(P(lm, 23), P(lm, 11), P(lm, 15)), 200 - ang(P(lm, 24), P(lm, 26), P(lm, 28)) * 0), Math.min(ang(P(lm, 24), P(lm, 12), P(lm, 16)), 200)),
+  meter: v => `Reach ${v | 0}°`, minMs: 1200 });
+const makeKneeRaise = () => makeCycle({ lower: true, into: 120, out: 155, sig: s => ang(s.sh, s.hip, s.kn), meter: v => `Hip ${v | 0}°`,
+  during: (s, lm, rep) => { trackTorso(s, rep); }, end: rep => [rep.peak > 95 && "kneesHigher", torsoRange(rep) > 20 && "swinging"] });
+const makeCalf = () => makeCycle({ into: 0.035, out: 0.015, sig: s => (s.toe.y - s.he.y) / legLen(s) + 0.0, meter: v => `Heel ${(v * 100).toFixed(0)}`, end: rep => [rep.peak < 0.06 && "calfHalf"], minMs: 900 });
+function makePaddle() {
+  let lastSide = 0, n = 0;
+  return { frame(lm, t) {
+    const s = side(lm), sw = dist(s.sh, s.hip) || 1, off = (s.wr.x - s.sh.x) / sw * (s.hip.x < s.sh.x ? -1 : 1); // + = reaching ahead of the head
+    const lift = (s.hip.y - s.sh.y) / sw;
+    const out = { meter: off > 0.3 ? "Reach" : off < -0.5 ? "Pull through" : "·" };
+    if (lift < 0.05) out.cue = "chestDown";
+    const now = off > 0.4 ? 1 : off < -0.6 ? -1 : 0;
+    if (now && now !== lastSide) { lastSide = now; n++; if (n % 2 === 0) out.repDone = { faults: lift < 0.05 ? ["chestDown"] : [], up: 0 }; }
+    return out;
+  } };
+}
+const makeAnkle = () => makeCycle({ lower: true, into: 150, out: 165, sig: s => ang(s.hip, s.kn, s.an), meter: v => `Knee ${v | 0}°`,
+  during: (s, lm, rep) => { rep.d.fw = Math.max(rep.d.fw ?? -9, ((s.kn.x - s.toe.x) * (s.toe.x > s.he.x ? 1 : -1)) / legLen(s)); rep.d.he = Math.max(rep.d.he ?? 0, (s.toe.y - s.he.y) / legLen(s)); if (rep.d.he > 0.05) return "heels"; },
+  end: rep => [rep.d.fw < 0 && "shallowAnkle", rep.d.he > 0.05 && "heels"] });
+function makeTimer(k) {
+  const [work, rest, rounds] = TIMERS[k]; let t0 = null, lastSec = -1, phase = "", round = 0;
+  return { timer: true, frame(lm, t) {
+    if (t0 == null) t0 = t;
+    const el = (t - t0) / 1000, cyc = work + rest, r = Math.floor(el / cyc), inCyc = el - r * cyc, isWork = inCyc < work;
+    const left = Math.ceil(isWork ? work - inCyc : cyc - inCyc), out = {};
+    if (r >= rounds) { out.meter = "All done"; out.finished = true; return out; }
+    const ph = (isWork ? "w" : "r") + r;
+    if (ph !== phase) { if (phase && phase[0] === "w") { round++; out.repDone = { faults: [], up: 0, label: `Round ${round} of ${rounds}` }; } phase = ph; out.say = isWork ? (r === 0 ? "Go!" : `Round ${r + 1}. Go!`) : `Rest. ${rest} seconds.`; }
+    if (left !== lastSec) { lastSec = left; if (left <= 3 && left > 0 && !out.say) out.say = String(left); if (k === "t_zone2" && isWork && left % 60 === 0 && left !== work) out.say = `${left / 60} minutes to go in this block. Easy breathing.`; }
+    out.meter = `${isWork ? "WORK" : "REST"} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} · Round ${r + 1}/${rounds}`;
+    return out;
+  } };
+}
+const MAKERS = { squat: makeSquat, hinge: makeHinge, pushup: makePushup, popup: makePopup, jump: makeJump, lunge: makeLunge, swing: makeSwingFull, press: makePress, pull: makePull,
+  raise: makeRaise, burpee: makeBurpee, climber: makeClimber, slam: makeSlam, rotate: () => makeRotate(false), hip9090: () => makeRotate(true), plank: makePlank, deadbug: makeDeadbug,
+  kneeraise: makeKneeRaise, balance: makeBalance, calf: makeCalf, paddle: makePaddle, ankle: makeAnkle };
+for (const k of Object.keys(TIMERS)) MAKERS[k] = () => makeTimer(k);
 
 /* ---------------- Live coach screen ---------------- */
 let introDone = false, landmarker = null, stream = null, facing = "user", raf = 0, curEx = "squat", an = null, running = false;
@@ -464,6 +685,7 @@ async function openCoach(ex) {
   fillVoices(); curEx = ex; $("exsel").value = ex; $("exname").textContent = LIVE[ex];
   $("coach").hidden = false; $("summary").hidden = true; resetSet();
   if (!introDone && hasClips(["intro"])) playKeys(["intro"]); else say(`${introDone ? LIVE[ex] + "." : line(C(), "intro")} ${SETUP[ex]}`, true); introDone = true; $("cav").innerHTML = avatar(C(), myLook());
+  if (TIMERS[ex]) { cancelAnimationFrame(raf); $("meter").textContent = SETUP[ex]; loop(); return; }
   try { await Promise.all([loadModel(), startCamera()]); $("meter").textContent = "Ready"; loop(); }
   catch (err) {
     $("cue").textContent = location.protocol !== "https:" && location.hostname !== "localhost"
@@ -488,6 +710,15 @@ function draw(lm) {
 }
 function loop() {
   raf = requestAnimationFrame(loop);
+  if (an?.timer) {
+    if (!running) { $("cue").textContent = "Tap Start set when ready"; $("meter").textContent = SETUP[curEx]; return; }
+    const out = an.frame(null, performance.now());
+    $("meter").textContent = out.meter || ""; $("cue").textContent = out.meter || ""; $("cue").className = "cue";
+    if (out.say) say(out.say, true);
+    if (out.repDone) { reps++; cleanReps++; $("reps").textContent = reps; }
+    if (out.finished) { say(line(C(), "setDone") || "That's the lot. Nice work.", true); finishSet(); }
+    return;
+  }
   if (!landmarker || vid.readyState < 2) return;
   if (cv.width !== vid.videoWidth) { cv.width = vid.videoWidth; cv.height = vid.videoHeight; }
   W = vid.videoWidth; H = vid.videoHeight;
@@ -496,7 +727,8 @@ function loop() {
   draw(lm);
   if (!lm) { if (running) $("cue").textContent = "Can't see you. Step into frame."; return; }
   const s = side(lm);
-  if (s.vis < 0.5) { $("cue").textContent = "Step back so your whole body is in frame"; return; }
+  const upVis = Math.max(Math.min(...[11, 13, 15].map(i => lm[i].visibility ?? 0)), Math.min(...[12, 14, 16].map(i => lm[i].visibility ?? 0)));
+  if (UPPER.has(curEx) ? upVis < 0.5 : s.vis < 0.5) { $("cue").textContent = UPPER.has(curEx) ? "Step back so your arms are in frame" : "Step back so your whole body is in frame"; return; }
   if (!running) { $("cue").textContent = "Tap Start set when ready"; return; }
   if (recT0) recFrames.push({ t: t - recT0, lm: lm.map(p => [p.x, p.y, p.visibility ?? 1]) });
   const out = an.frame(lm, t);
@@ -516,13 +748,13 @@ function loop() {
 }
 function finishSet() {
   running = false; $("go").textContent = "Start set"; stopRec();
-  if (!reps) { $("cue").textContent = "No reps counted. Check you're side-on and fully in frame."; return; }
+  if (!reps) { $("cue").textContent = TIMERS[curEx] ? "Stopped before the first round finished." : "No reps counted. Check you're set up like this: " + SETUP[curEx]; return; }
   const score = Math.round(cleanReps / reps * 100);
   const issues = Object.entries(setFaults).sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n }));
   HIST.push({ date: ymd(new Date()), ex: curEx, reps, score, issues }); store.set("sfc-form", HIST.slice(-200));
   $("summary").innerHTML = `<h2 style="font-size:36px">${esc(LIVE[curEx])} set</h2>
-    <div class="row"><span class="score">${score}%</span><span>clean reps<br><b>${cleanReps} of ${reps}</b></span></div>
-    ${issues.length ? issues.map(({ key, n }) => `<div class="issue"><b>${esc(FAULTS[key].title)} · ${n} of ${reps} reps</b>${esc(FAULTS[key].cause)}<br><span class="muted">Work on: ${esc(FAULTS[key].fix)}</span></div>`).join("") : "<p>Every rep looked clean. Add a little load or speed next set.</p>"}
+    <div class="row"><span class="score">${score}%</span><span>clean ${UNIT(curEx)}<br><b>${cleanReps} of ${reps}</b></span></div>
+    ${issues.length ? issues.map(({ key, n }) => `<div class="issue"><b>${esc(FAULTS[key].title)} · ${n} of ${reps} ${UNIT(curEx)}</b>${esc(FAULTS[key].cause)}<br><span class="muted">Work on: ${esc(FAULTS[key].fix)}</span></div>`).join("") : "<p>Every rep looked clean. Add a little load or speed next set.</p>"}
     <div class="row"><button class="btn" id="replayBtn">▶ Replay with coaching</button><button class="btn coral" id="again">Next set</button><button class="btn ghost" id="done">Done</button></div>
     <p class="note">A guide from body angles seen by the camera, not a medical assessment.</p>`;
   $("summary").hidden = false;
