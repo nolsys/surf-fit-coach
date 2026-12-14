@@ -786,7 +786,9 @@ $("flip").onclick = async () => { facing = facing === "user" ? "environment" : "
 $("exsel").onchange = e => { curEx = e.target.value; $("exname").textContent = LIVE[curEx]; resetSet(); say(SETUP[curEx], true); };
 
 /* ---------------- Animated mentor demo ---------------- */
-let demoRaf = 0, demoState = null;
+let demoRaf = 0, demoState = null, VIDS = {};
+fetch("video/manifest.json").then(r => r.json()).then(j => VIDS = j || {}).catch(() => {});
+// Real (AI-made) clips, when we have them: VIDS["tia/popup"] = "video/tia-popup.mp4"
 function mentorFace() {
   const img = new Image(), c = C(), html = avatar(c, myLook());
   const m = html.match(/src="([^"]+)"/);
@@ -805,6 +807,16 @@ function openDemo(id, name, cue, live) {
     <div class="dctl"><button class="btn ghost" id="dslow" aria-pressed="false">Slow-mo</button><button class="btn ghost" id="dsound" aria-pressed="true">Voice on</button>${live ? `<button class="btn coral" data-live="${esc(live)}">🎥 Coach me live</button>` : ""}</div>
     <p class="muted dnote">Your mentor talks you through it. <a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">See real videos</a></p>`;
   el.hidden = false; document.body.style.overflow = "hidden";
+  const clip = VIDS[`${c.id}/${demoFor(id, live)}`];
+  if (clip) {
+    $("dcv").outerHTML = `<video id="dvid" src="${esc(clip)}" autoplay loop muted playsinline></video>`;
+    const v = $("dvid"), tipsV = [cue, ...demo.tips].filter(Boolean); let ti = 0;
+    demoState = { video: true, speed: 1, sound: true, size() {} };
+    const nextTip = () => { if (!demoState) return; $("dtip").textContent = tipsV[ti % tipsV.length]; if (demoState.sound) say((ti === 0 ? "Watch me. " : "") + tipsV[ti % tipsV.length], true); ti++; };
+    nextTip(); let lastT = 0, loops = 0; v.addEventListener("timeupdate", () => { if (v.currentTime < lastT) { loops++; if (loops % 2 === 0) nextTip(); } lastT = v.currentTime; });
+    demoState.setSpeed = s => v.playbackRate = s;
+    return;
+  }
   const cv2 = $("dcv"), ctx2 = cv2.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
   const size = () => { const r = cv2.getBoundingClientRect(); cv2.width = r.width * dpr; cv2.height = r.height * dpr; };
   size();
@@ -824,7 +836,7 @@ function closeDemo() { cancelAnimationFrame(demoRaf); demoState = null; const el
 document.addEventListener("click", e => {
   const b = e.target.closest("#demo button"); if (!b || !demoState) return;
   if (b.id === "dclose") closeDemo();
-  if (b.id === "dslow") { demoState.speed = demoState.speed === 1 ? 0.4 : 1; b.setAttribute("aria-pressed", demoState.speed < 1); }
+  if (b.id === "dslow") { demoState.speed = demoState.speed === 1 ? 0.4 : 1; demoState.setSpeed?.(demoState.speed); b.setAttribute("aria-pressed", demoState.speed < 1); }
   if (b.id === "dsound") { demoState.sound = !demoState.sound; b.textContent = demoState.sound ? "Voice on" : "Voice off"; b.setAttribute("aria-pressed", demoState.sound); if (!demoState.sound) try { speechSynthesis.cancel(); } catch {} }
 });
 addEventListener("resize", () => demoState?.size());
