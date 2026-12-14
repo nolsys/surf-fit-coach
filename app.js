@@ -567,6 +567,7 @@ const OQ = [
   { k: "gear", type: "many", title: "What have you got to train with?", opts: ["Full gym", "Dumbbells or kettlebells", "Resistance bands", "Just my body"] },
   { k: "photos", type: "photos", title: "Show me your gear and space.", note: "Snap your equipment and where you train, so your mentor can fit exercises to what you've got. You can skip this." },
   { k: "days", type: "one", title: "How many days a week can you train?", opts: ["1", "2", "3", "4", "5", "6", "7"], grid: true },
+  { k: "length", type: "one", title: "How long do you want each workout to be?", opts: ["15 minutes", "30 minutes", "45 minutes", "60 minutes", "90 minutes"], note: "Includes a short warm-up. You can change it any time." },
   { k: "weak", type: "text", title: "What's the one thing you most want to fix?", ph: "e.g. I'm slow to my feet on bigger waves", chips: ["Slow pop-up", "Weak backhand", "Run out of paddle", "Nerves in heats"] }
 ];
 let ob = null;
@@ -603,7 +604,7 @@ function showSummary() {
     <h2 class="oqt">${p.name ? esc(p.name) + ", here's" : "Here's"} your starting point.</h2>
     <div class="card"><div class="muted">Surf level</div><div class="big" style="font-size:34px">${esc(p.level)}</div>${p.level !== p.skillLevel ? `<div class="muted">Skills: ${esc(p.skillLevel)}</div>` : ""}${p.age === "13 to 17" ? `<div class="muted">For school surfing, that's around NCEA ${esc(p.ncea)}</div>` : ""}
       ${next.length ? `<p style="margin:10px 0 4px"><b>Next skills to unlock</b></p><ul style="margin:0;padding-left:18px">${next.map(s => `<li>${esc(s[0])}</li>`).join("")}</ul>` : `<p>You've ticked every skill on the pathway. Now it's about sharpening it under pressure: heat strategy, wave selection and power.</p>`}</div>
-    ${(p.improve || []).length ? `<div class="card"><div class="muted">Working on</div><p style="margin:6px 0 0">${esc(p.improve.join(", "))}</p></div>` : ""}<div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase()) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}${(p.board || []).length ? " Rides: " + esc(p.board.join(", ").toLowerCase()) + "." : ""}${p.breaks ? " Home breaks: " + esc(p.breaks) + "." : ""}</p></div>
+    ${(p.improve || []).length ? `<div class="card"><div class="muted">Working on</div><p style="margin:6px 0 0">${esc(p.improve.join(", "))}</p></div>` : ""}<div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${p.length ? ", " + esc(p.length) + " a session" : ""}${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase()) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}${(p.board || []).length ? " Rides: " + esc(p.board.join(", ").toLowerCase()) + "." : ""}${p.breaks ? " Home breaks: " + esc(p.breaks) + "." : ""}</p></div>
     <button class="btn coral obig" id="odone">Start training with ${esc(C().name)}</button></div>`;
   ob = { step: OQ.length, a: {} };
   say(line(C(), "go"), true);
