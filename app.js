@@ -84,10 +84,12 @@ function renderProgress() {
 }
 let tab = "today";
 function fillVoices() {
-  const sel = $("vsel"); if (!sel || !("speechSynthesis" in window)) return;
-  const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
-  const cur = pickVoice();
+  if (!("speechSynthesis" in window)) return;
+  for (const sel of [$("vsel"), $("vsel2")]) { if (!sel) continue;
+  var vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+  var cur = pickVoice();
   sel.innerHTML = vs.length ? vs.map(v => `<option value="${esc(v.voiceURI)}"${cur && cur.voiceURI === v.voiceURI ? " selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("") : "<option>Loading voices…</option>";
+  }
 }
 function render() {
   $("app").innerHTML = tab === "today" ? renderToday() : tab === "coach" ? renderCoachTab() : renderProgress();
@@ -125,7 +127,7 @@ function pickVoice() {
   return _voice;
 }
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { _voice = null; fillVoices(); };
-document.addEventListener("change", e => { if (e.target.id === "vsel") { store.set("sfc-voice", e.target.value); _voice = null; say("Nice one. Chest up. Sweet as.", true); } });
+document.addEventListener("change", e => { if (e.target.id === "vsel" || e.target.id === "vsel2") { store.set("sfc-voice", e.target.value); _voice = null; say("Nice one. Chest up. Sweet as.", true); } });
 document.addEventListener("click", e => { if (e.target.id === "vtest") say("Nice one. Chest up. Sweet as, that was a great set.", true); });
 const PRAISE = ["Nice one", "Good rep", "Lovely", "That's it", "Sweet as", "Nailed it"];
 const praise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
@@ -328,7 +330,7 @@ async function startCamera() {
   const m = facing === "user"; vid.classList.toggle("mirror", m); cv.classList.toggle("mirror", m);
 }
 async function openCoach(ex) {
-  curEx = ex; $("exsel").value = ex; $("exname").textContent = LIVE[ex];
+  fillVoices(); curEx = ex; $("exsel").value = ex; $("exname").textContent = LIVE[ex];
   $("coach").hidden = false; $("summary").hidden = true; resetSet();
   say(`${LIVE[ex]} coach. ${SETUP[ex]}`, true);
   try { await Promise.all([loadModel(), startCamera()]); $("meter").textContent = "Ready"; loop(); }
