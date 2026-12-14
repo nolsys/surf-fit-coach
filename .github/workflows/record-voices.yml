@@ -1,0 +1,30 @@
+name: Record coach voices
+on:
+  workflow_dispatch:
+    inputs:
+      coach:
+        description: "Only this coach id (blank = all)"
+        required: false
+        default: ""
+permissions:
+  contents: write
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Record new or changed phrases
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ONLY_COACH: ${{ github.event.inputs.coach }}
+        run: node scripts/record.mjs
+      - name: Save recordings
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add audio
+          git diff --cached --quiet || git commit -m "Record coach voices"
+          git push

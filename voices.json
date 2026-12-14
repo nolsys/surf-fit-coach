@@ -1,0 +1,10 @@
+{
+  "_help": "Paste an ElevenLabs voice_id for each coach, then run the 'Record coach voices' action on GitHub. Leave one blank to keep the phone voice for that coach.",
+  "tia":   { "voice_id": "" },
+  "kai":   { "voice_id": "" },
+  "dave":  { "voice_id": "" },
+  "aroha": { "voice_id": "" },
+  "nutz":  { "voice_id": "", "style": 0.6 },
+  "sarge": { "voice_id": "", "style": 0.5 },
+  "unit7": { "voice_id": "", "stability": 0.8 }
+}

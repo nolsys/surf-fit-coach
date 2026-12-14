@@ -14,6 +14,15 @@ let coachSel = store.get("sfc-coach", null);
 const C = () => coachById(coachSel?.id || "tia");
 const myLook = () => ({ ...(C().look || {}), ...(coachSel?.look || {}) });
 
+/* ---------------- Recorded coach voices (from ElevenLabs, when present) ---------------- */
+let AUD = null; fetch("audio/manifest.json").then(r => r.json()).then(j => { AUD = j; }).catch(() => {});
+const aEl = new Audio(); let aq = [], aId = "";
+function hasClips(keys, id = C().id) { const m = AUD?.[id]; return !!m && keys.every(k => m[k]); }
+function nextClip() { const k = aq.shift(); if (!k) return; aEl.src = `audio/${aId}/${k}.mp3`; aEl.onended = nextClip; aEl.play().catch(() => {}); }
+function playKeys(keys, id = C().id) { aEl.pause(); aq = keys.slice(); aId = id; nextClip(); }
+// Speak recorded clips if this coach has them all, otherwise fall back to the phone voice.
+function sayK(keys, text, force) { if (hasClips(keys)) { try { speechSynthesis.cancel(); } catch {} playKeys(keys); } else say(text, force); }
+
 /* ---------------- Plan ---------------- */
 // [id, name, sets, reps, rest seconds, live coach key or null, cue]
 const PLAN = [
@@ -114,7 +123,7 @@ document.addEventListener("click", e => {
   if (b.dataset.live) { openCoach(b.dataset.live); return; }
   if (b.classList.contains("tick")) {
     const r = LOG[b.dataset.k] ||= { s: [] }, v = r.s[b.dataset.i] ||= {}; v.d = !v.d; store.set("sfc-log", LOG);
-    b.setAttribute("aria-pressed", v.d); if (v.d) say(line(C(), "setDone", { n: +b.dataset.i + 1 }));
+    b.setAttribute("aria-pressed", v.d); if (v.d) sayK(["setDone" + (+b.dataset.i + 1)], line(C(), "setDone", { n: +b.dataset.i + 1 }));
   }
 });
 
@@ -339,7 +348,7 @@ async function startCamera() {
 async function openCoach(ex) {
   fillVoices(); curEx = ex; $("exsel").value = ex; $("exname").textContent = LIVE[ex];
   $("coach").hidden = false; $("summary").hidden = true; resetSet();
-  say(`${introDone ? LIVE[ex] + "." : line(C(), "intro")} ${SETUP[ex]}`, true); introDone = true; $("cav").innerHTML = avatar(C(), myLook());
+  if (!introDone && hasClips(["intro"])) playKeys(["intro"]); else say(`${introDone ? LIVE[ex] + "." : line(C(), "intro")} ${SETUP[ex]}`, true); introDone = true; $("cav").innerHTML = avatar(C(), myLook());
   try { await Promise.all([loadModel(), startCamera()]); $("meter").textContent = "Ready"; loop(); }
   catch (err) {
     $("cue").textContent = location.protocol !== "https:" && location.hostname !== "localhost"
@@ -377,15 +386,17 @@ function loop() {
   if (recT0) recFrames.push({ t: t - recT0, lm: lm.map(p => [p.x, p.y, p.visibility ?? 1]) });
   const out = an.frame(lm, t);
   $("meter").textContent = out.meter || "";
-  if (out.cue && out.cue !== lastCue) { lastCue = out.cue; $("cue").textContent = FAULTS[out.cue].cue; $("cue").className = "cue bad"; say(line(C(), "fault", {}, out.cue) || FAULTS[out.cue].cue); }
+  if (out.cue && out.cue !== lastCue) { lastCue = out.cue; $("cue").textContent = FAULTS[out.cue].cue; $("cue").className = "cue bad"; sayK(["fault_" + out.cue], line(C(), "fault", {}, out.cue) || FAULTS[out.cue].cue); }
   if (out.repDone) {
     reps++; $("reps").textContent = reps; lastCue = "";
     const f = out.repDone.faults; f.forEach(k => setFaults[k] = (setFaults[k] || 0) + 1);
     if (recT0) recReps.push({ n: reps, t: Math.max(0, t - recT0 - (curEx === "popup" ? 0 : out.repDone.up)), faults: f.slice() });
     if (!f.length) cleanReps++;
-    const msg = f.length ? `${reps}. ${line(C(), "nearly")} ${line(C(), "fault", {}, f[0]) || FAULTS[f[0]].cue}` : `${reps}. ${line(C(), "praise")}${out.repDone.label ? ", " + out.repDone.label : ""}`;
+    const pi = Math.floor(Math.random() * C().lines.praise.length);
+    const msg = f.length ? `${reps}. ${line(C(), "nearly")} ${line(C(), "fault", {}, f[0]) || FAULTS[f[0]].cue}` : `${reps}. ${C().lines.praise[pi]}${out.repDone.label ? ", " + out.repDone.label : ""}`;
+    const keys = f.length ? ["n" + reps, "nearly", "fault_" + f[0]] : ["n" + reps, "praise" + pi];
     $("cue").textContent = f.length ? FAULTS[f[0]].cue : (out.repDone.label || "Good rep"); $("cue").className = f.length ? "cue bad" : "cue";
-    say(msg, true);
+    if (out.repDone.label || reps > 30) say(msg, true); else sayK(keys, msg, true);
   }
 }
 function finishSet() {
@@ -410,7 +421,7 @@ $("go").onclick = () => {
   if (running) return finishSet();
   if (!("speechSynthesis" in window)) {} else speechSynthesis.speak(new SpeechSynthesisUtterance("")); // unlock iOS speech
   resetSet(); running = true; $("go").textContent = "End set"; $("summary").hidden = true; startRec();
-  say(line(C(), "go"), true);
+  sayK(["go"], line(C(), "go"), true);
 };
 $("close").onclick = closeCoach;
 $("flip").onclick = async () => { facing = facing === "user" ? "environment" : "user"; try { await startCamera(); } catch {} };
@@ -436,6 +447,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("#picker button"); if (!b || !pk) return;
   if (b.dataset.coach) { pk.id = b.dataset.coach; pk.look = {}; drawPicker(); return; }
   if (b.dataset.k) { pk.look[b.dataset.k] = b.dataset.v; drawPicker(); return; }
+  if (b.id === "phear" && hasClips(["intro"], pk.id)) { playKeys(["intro"], pk.id); return; }
   if (b.id === "phear") { const keep = coachSel; coachSel = { id: pk.id, look: pk.look }; _voice = null; say(line(C(), "intro"), true); coachSel = keep; _voice = null; return; }
   if (b.id === "psave") { coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); say(line(C(), "go"), true); return; }
   if (b.id === "pclose") { $("picker").hidden = true; pk = null; }
