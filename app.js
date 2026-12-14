@@ -566,7 +566,7 @@ const OQ = [
   { k: "goals", type: "many", title: "What do you want from training?", opts: ["More paddle power", "Faster pop-up", "Stronger turns", "Explosive power", "Get leaner", "Build muscle", "Stay injury-free", "Compete better", "Longboard style"] },
   { k: "gear", type: "many", title: "What have you got to train with?", opts: ["Full gym", "Dumbbells or kettlebells", "Resistance bands", "Just my body"] },
   { k: "photos", type: "photos", title: "Show me your gear and space.", note: "Snap your equipment and where you train, so your mentor can fit exercises to what you've got. You can skip this." },
-  { k: "days", type: "one", title: "How many days a week can you train?", opts: ["2", "3", "4", "5"] },
+  { k: "days", type: "one", title: "How many days a week can you train?", opts: ["1", "2", "3", "4", "5", "6", "7"], grid: true },
   { k: "weak", type: "text", title: "What's the one thing you most want to fix?", ph: "e.g. I'm slow to my feet on bigger waves", chips: ["Slow pop-up", "Weak backhand", "Run out of paddle", "Nerves in heats"] }
 ];
 let ob = null;
@@ -591,7 +591,7 @@ function drawOnb() {
   else if (q.type === "photos") body = `<div class="ophotos">${(v || []).map(src => `<img src="${src}" alt="">`).join("")}<label class="oadd">+ Add photo<input type="file" accept="image/*" capture="environment" id="ophoto" hidden></label></div>`;
   else if (q.type === "number") body = `<div class="onum"><input class="oin" id="oval" inputmode="decimal" maxlength="5" placeholder="${esc(q.ph)}" value="${esc(v || "")}"><span>kg</span></div>`;
   else if (q.type === "text") body = `<input class="oin" id="oval" maxlength="80" placeholder="${esc(q.ph)}" value="${esc(v || "")}">${q.chips ? `<div class="ochips">${q.chips.map(c => `<button class="pchip ochip" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}`;
-  else body = `<div class="oopts${q.type === "many" ? " chks" : ""}">${q.opts.map(o => `<button class="oopt${q.type === "many" ? " chk" : ""}" role="${q.type === "many" ? "checkbox" : "button"}" aria-checked="${q.type === "many" ? (v || []).includes(o) : ""}" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" && !q.note ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
+  else body = `<div class="oopts${q.type === "many" ? " chks" : ""}${q.grid ? " ogrid" : ""}">${q.opts.map(o => `<button class="oopt${q.type === "many" ? " chk" : ""}" role="${q.type === "many" ? "checkbox" : "button"}" aria-checked="${q.type === "many" ? (v || []).includes(o) : ""}" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" && !q.note ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
   if (q.note) body += `<p class="muted">${esc(q.note)}</p>`;
   el.innerHTML = `<div class="oq">${bar}<button class="olink oback" id="oback">Back</button><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)} asks</span></div><h2 class="oqt">${esc(q.title)}</h2>${body}
     <button class="btn coral obig" id="onext">${ob.step === OQ.length - 1 ? "Build my plan" : (q.type === "number" || q.type === "photos") && !(v && v.length) ? "Skip for now" : "Next"}</button></div>`;
