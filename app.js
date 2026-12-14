@@ -63,7 +63,7 @@ const HIST = store.get("sfc-form", []);
 
 function renderToday() {
   const p = PLAN[dayIdx], date = ymd(now);
-  let h = `<header><div><h1>Surf Fit Coach</h1><div class="sub">Live form coaching for surfers</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Coach<br><b>${esc(C().name)}</b></span></button></header>
+  let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${esc(C().name)}</b></span></button></header>
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
   <div class="banner"><div>${p.d}</div><h2>${esc(p.name)}</h2></div>`;
   if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>Surf, mobility or rest. Recovery is training too.</p></div>`;
@@ -437,7 +437,7 @@ function drawPicker() {
   const c = coachById(pk.id), look = { ...(c.look || {}), ...pk.look };
   const sw = (k, vals) => `<div class="prow"><span>${{ hairColour: "Hair colour", skin: "Skin", suit: "Wetsuit" }[k]}</span><div class="sws">${vals.map(v => `<button class="sw" data-k="${k}" data-v="${v}" aria-label="${k} ${v}" aria-pressed="${look[k] === v}" style="background:${v}"></button>`).join("")}</div></div>`;
   const ch = (k, vals, label) => `<div class="prow"><span>${label}</span><div class="sws">${vals.map(v => `<button class="pchip" data-k="${k}" data-v="${v}" aria-pressed="${look[k] === v}">${v}</button>`).join("")}</div></div>`;
-  $("picker").innerHTML = `<div class="pin"><h2>${pk.first ? "Pick your coach" : "Your coach"}</h2><p class="muted">They watch every rep, call your cues and cheer you on. Swap any time.</p>
+  $("picker").innerHTML = `<div class="pin"><div class="okicker">Wayfinder</div><h2>${pk.first ? "Pick your mentor." : "Your mentor."}</h2><p class="muted">They watch every rep, call your cues and cheer you on. Swap any time.</p>
     <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><div class="tag">${esc(c.tag)}</div><p>${esc(c.desc)}</p><button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button></div></div>
     ${c.photos ? (c.photos.length > 1 ? `<div class="card"><div class="prow"><span>Look</span><div class="sws">${c.photos.map((p, i) => `<button class="sw" data-k="photo" data-v="${i}" aria-pressed="${+(look.photo || 0) === i}" style="width:56px;height:56px;background:url(${p}) center/cover"></button>`).join("")}</div></div></div>` : "") : c.custom ? `<div class="card">${ch("hair", LOOK_OPTIONS.hair, "Hair")}${sw("hairColour", LOOK_OPTIONS.hairColour)}${sw("skin", LOOK_OPTIONS.skin)}${ch("build", LOOK_OPTIONS.build, "Build")}${sw("suit", LOOK_OPTIONS.suit)}</div>` : ""}
     <div class="pgrid">${COACHES.map(x => `<button class="pcard" data-coach="${x.id}" aria-pressed="${x.id === pk.id}"><span class="cav">${avatar(x, x.id === pk.id ? look : null)}</span><b>${esc(x.name)}</b><span class="muted">${esc(x.tag)}</span></button>`).join("")}</div>
@@ -556,7 +556,7 @@ function drawOnb() {
   const el = $("onb");
   if (ob.step < 0) {
     el.innerHTML = `<div class="ohero"><div class="ohero-img"></div><div class="ohero-in">
-      <div class="okicker">Surf Fit Coach</div>
+      <div class="okicker">Wayfinder</div>
       <h1 class="otitle">Draw your line.</h1>
       <p class="olead">Surf-specific training with a coach that watches every rep through your phone's camera, and talks you through it.</p>
       <p class="ostory">Built from 25 years of coaching my own six kids, from first waves to New Zealand teams, turned into the framework I wish I'd had.</p>
