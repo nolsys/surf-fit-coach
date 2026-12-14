@@ -449,7 +449,7 @@ document.addEventListener("click", e => {
   if (b.dataset.k) { pk.look[b.dataset.k] = b.dataset.v; drawPicker(); return; }
   if (b.id === "phear" && hasClips(["intro"], pk.id)) { playKeys(["intro"], pk.id); return; }
   if (b.id === "phear") { const keep = coachSel; coachSel = { id: pk.id, look: pk.look }; _voice = null; say(line(C(), "intro"), true); coachSel = keep; _voice = null; return; }
-  if (b.id === "psave") { const first = pk.first; coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); if (first && !profile) { ob = { step: 0, a: { goals: [], gear: [], skills: [] } }; $("onb").hidden = false; drawOnb(); } say((profile?.name ? `Kia ora ${profile.name}. ` : "") + line(C(), "intro"), true); return; }
+  if (b.id === "psave") { const first = pk.first; coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); if (first && !profile) { ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; $("onb").hidden = false; drawOnb(); } say((profile?.name ? `Kia ora ${profile.name}. ` : "") + line(C(), "intro"), true); return; }
   if (b.id === "pclose") { $("picker").hidden = true; pk = null; }
 });
 
@@ -550,11 +550,13 @@ const SKILLS = [
 const LEVELS = ["Beginner", "Intermediate", "Advanced"], NCEA = ["Achieved", "Merit", "Excellence"];
 const COMP = ["I don't compete", "Local and school contests", "National contests", "Qualifying Series (QS)", "Challenger Series", "Championship Tour"];
 const COMP_LEVEL = [null, null, "Competition surfer", "QS surfer", "Challenger Series surfer", "Pro"];
-function skillLevel(ticks) { const t = new Set(ticks || []); const has = lv => SKILLS.filter(s => s[1] === lv).every(s => t.has(s[0])); const most = lv => SKILLS.filter(s => s[1] === lv).filter(s => t.has(s[0])).length >= Math.ceil(SKILLS.filter(s => s[1] === lv).length * 0.7); return most(2) && has(1) ? 2 : most(1) ? 1 : 0; }
+const RATE = ["Not yet", "Sometimes", "Every time"];
+function skillLevel(r) { r = r || {}; const avg = lv => { const s = SKILLS.filter(x => x[1] === lv); return s.reduce((t, x) => t + (+r[x[0]] || 0), 0) / s.length; }; return avg(2) >= 1.4 && avg(1) >= 1.6 ? 2 : avg(1) >= 1 && avg(0) >= 1.5 ? 1 : 0; }
+function skillLevelOld(ticks) { const t = new Set(ticks || []); const has = lv => SKILLS.filter(s => s[1] === lv).every(s => t.has(s[0])); const most = lv => SKILLS.filter(s => s[1] === lv).filter(s => t.has(s[0])).length >= Math.ceil(SKILLS.filter(s => s[1] === lv).length * 0.7); return most(2) && has(1) ? 2 : most(1) ? 1 : 0; }
 const OQ = [
   { k: "name", type: "text", title: "What should I call you?", ph: "Your first name" },
   { k: "age", type: "one", title: "How old are you?", opts: ["Under 13", "13 to 17", "18 to 29", "30 to 44", "45 to 59", "60+"] },
-  { k: "skills", type: "many", title: "Tick everything you can do in the surf.", opts: SKILLS.map(s => s[0]), note: "Be honest. This sets your level and your skill pathway." },
+  { k: "skills", type: "rate", title: "How often can you do these?", opts: SKILLS.map(s => s[0]), note: "Be honest. This sets your level and your skill pathway." },
   { k: "comp", type: "one", title: "Do you compete?", opts: COMP },
   { k: "board", type: "many", title: "What do you usually ride?", opts: ["Soft-top / foamie", "Longboard (9ft+)", "Mid-length or funboard", "Shortboard", "Fish or twin fin", "Step-up or gun", "Bodyboard"], note: "Pick all that you ride. It shapes your drills, like footwork for longboards or power for shortboards." },
   { k: "breaks", type: "text", title: "Where do you usually surf?", ph: "e.g. Sumner, Taylors Mistake, New Brighton", note: "Your home breaks help your mentor match training and tips to the waves you ride." },
@@ -584,16 +586,17 @@ function drawOnb() {
   const q = OQ[ob.step], v = ob.a[q.k];
   const bar = `<div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div>`;
   let body = "";
-  if (q.type === "photos") body = `<div class="ophotos">${(v || []).map(src => `<img src="${src}" alt="">`).join("")}<label class="oadd">+ Add photo<input type="file" accept="image/*" capture="environment" id="ophoto" hidden></label></div>`;
+  if (q.type === "rate") body = `<div class="rates">${q.opts.map((o, i) => `<div class="rrow"><div class="rlab">${esc(o)}</div><div class="rseg">${RATE.map((r, j) => `<button class="rbtn" data-i="${i}" data-r="${j}" aria-pressed="${(v || {})[o] === j}">${r}</button>`).join("")}</div></div>`).join("")}</div>`;
+  else if (q.type === "photos") body = `<div class="ophotos">${(v || []).map(src => `<img src="${src}" alt="">`).join("")}<label class="oadd">+ Add photo<input type="file" accept="image/*" capture="environment" id="ophoto" hidden></label></div>`;
   else if (q.type === "number") body = `<div class="onum"><input class="oin" id="oval" inputmode="decimal" maxlength="5" placeholder="${esc(q.ph)}" value="${esc(v || "")}"><span>kg</span></div>`;
   else if (q.type === "text") body = `<input class="oin" id="oval" maxlength="80" placeholder="${esc(q.ph)}" value="${esc(v || "")}">${q.chips ? `<div class="ochips">${q.chips.map(c => `<button class="pchip ochip" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}`;
-  else body = `<div class="oopts">${q.opts.map(o => `<button class="oopt" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" && !q.note ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
+  else body = `<div class="oopts${q.type === "many" ? " chks" : ""}">${q.opts.map(o => `<button class="oopt${q.type === "many" ? " chk" : ""}" role="${q.type === "many" ? "checkbox" : "button"}" aria-checked="${q.type === "many" ? (v || []).includes(o) : ""}" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" && !q.note ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
   if (q.note) body += `<p class="muted">${esc(q.note)}</p>`;
   el.innerHTML = `<div class="oq">${bar}<button class="olink oback" id="oback">Back</button><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)} asks</span></div><h2 class="oqt">${esc(q.title)}</h2>${body}
     <button class="btn coral obig" id="onext">${ob.step === OQ.length - 1 ? "Build my plan" : (q.type === "number" || q.type === "photos") && !(v && v.length) ? "Skip for now" : "Next"}</button></div>`;
 }
 function showSummary() {
-  const p = profile, next = SKILLS.filter(s => !(p.skills || []).includes(s[0])).sort((x, y) => x[1] - y[1]).slice(0, 3);
+  const p = profile, sk = p.skills || {}, next = SKILLS.filter(s => (+sk[s[0]] || 0) < 2).sort((x, y) => x[1] - y[1] || (+sk[x[0]] || 0) - (+sk[y[0]] || 0)).slice(0, 3);
   $("onb").hidden = false;
   $("onb").innerHTML = `<div class="oq"><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)}</span></div>
     <h2 class="oqt">${p.name ? esc(p.name) + ", here's" : "Here's"} your starting point.</h2>
@@ -629,6 +632,7 @@ document.addEventListener("click", e => {
   if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else ob.step--; drawOnb(); return; }
   if (b.id === "onext") { obNext(); return; }
   const q = OQ[ob.step];
+  if (b.classList.contains("rbtn")) { const o = q.opts[+b.dataset.i]; ob.a.skills = { ...(ob.a.skills && !Array.isArray(ob.a.skills) ? ob.a.skills : {}), [o]: +b.dataset.r }; const y = window.scrollY, el = $("onb"), st = el.scrollTop; drawOnb(); el.scrollTop = st; return; }
   if (b.classList.contains("ochip")) { const i = $("oval"); i.value = b.dataset.v; return; }
   if (b.classList.contains("oopt")) {
     if (q.type === "many") { const s = new Set(ob.a[q.k] || []); s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v); ob.a[q.k] = [...s]; drawOnb(); }
@@ -637,5 +641,5 @@ document.addEventListener("click", e => {
 });
 
 render();
-if (!coachSel) openOnb(); else if (!profile) { ob = { step: 0, a: { goals: [], gear: [], skills: [] } }; $("onb").hidden = false; drawOnb(); }
+if (!coachSel) openOnb(); else if (!profile) { ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; $("onb").hidden = false; drawOnb(); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
