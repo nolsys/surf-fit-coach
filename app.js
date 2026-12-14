@@ -559,7 +559,7 @@ function drawOnb() {
       <div class="okicker">Surf Fit Coach</div>
       <h1 class="otitle">Draw your line.</h1>
       <p class="olead">Surf-specific training with a coach that watches every rep through your phone's camera, and talks you through it.</p>
-      <p class="ostory">Built from 25 years of coaching my own six kids, from first waves to New Zealand teams, turned into the framework I wish I.d had.</p>
+      <p class="ostory">Built from 25 years of coaching my own six kids, from first waves to New Zealand teams, turned into the framework I wish I'd had.</p>
       <button class="btn coral obig" id="ostart">Get started</button>
       <button class="olink" id="ologin">I already have an account</button>
     </div></div>`;
