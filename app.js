@@ -449,7 +449,7 @@ document.addEventListener("click", e => {
   if (b.dataset.k) { pk.look[b.dataset.k] = b.dataset.v; drawPicker(); return; }
   if (b.id === "phear" && hasClips(["intro"], pk.id)) { playKeys(["intro"], pk.id); return; }
   if (b.id === "phear") { const keep = coachSel; coachSel = { id: pk.id, look: pk.look }; _voice = null; say(line(C(), "intro"), true); coachSel = keep; _voice = null; return; }
-  if (b.id === "psave") { coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); say(line(C(), "go"), true); return; }
+  if (b.id === "psave") { coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); say((profile?.name ? `Kia ora ${profile.name}. ` : "") + line(C(), "intro"), true); return; }
   if (b.id === "pclose") { $("picker").hidden = true; pk = null; }
 });
 
@@ -540,6 +540,63 @@ $("rslow").onclick = () => { if (!rp) return; rp.rate = rp.rate === 1 ? 0.5 : 1;
 $("rworst").onclick = () => { if (!rp) return; const r = worstRep(); if (!r) { $("rcue").textContent = "Every rep was clean. Nice."; return; } rp.paused = false; rp.clock = r.t; if (rp.useVid) $("rvid").currentTime = r.t / 1000; freeze(r); };
 $("rback").onclick = () => { closeReplay(); $("summary").hidden = false; };
 
+/* ---------------- First-time welcome and setup ---------------- */
+let profile = store.get("sfc-profile", null);
+const OQ = [
+  { k: "name", type: "text", title: "What should your coach call you?", ph: "Your first name" },
+  { k: "level", type: "one", title: "Where's your surfing at?", opts: ["Just starting out", "Catching green waves", "Turning and linking", "Competing"] },
+  { k: "goals", type: "many", title: "What do you want from training?", opts: ["More paddle power", "Faster pop-up", "Stronger turns", "Get leaner", "Stay injury-free", "Compete better", "Longboard style"] },
+  { k: "gear", type: "many", title: "What have you got to train with?", opts: ["Full gym", "Dumbbells or kettlebells", "Resistance bands", "Just my body"] },
+  { k: "days", type: "one", title: "How many days a week can you train?", opts: ["2", "3", "4", "5"] },
+  { k: "weak", type: "text", title: "What's the one thing you most want to fix?", ph: "e.g. I'm slow to my feet on bigger waves", chips: ["Slow pop-up", "Weak backhand", "Run out of paddle", "Nerves in heats"] }
+];
+let ob = null;
+function openOnb() { ob = { step: -1, a: { goals: [], gear: [] } }; $("onb").hidden = false; drawOnb(); }
+function drawOnb() {
+  const el = $("onb");
+  if (ob.step < 0) {
+    el.innerHTML = `<div class="ohero"><div class="ohero-img"></div><div class="ohero-in">
+      <div class="okicker">Surf Fit Coach</div>
+      <h1 class="otitle">Draw your line.</h1>
+      <p class="olead">Surf-specific training with a coach that watches every rep through your phone's camera, and talks you through it.</p>
+      <p class="ostory">Built from 25 years of coaching my own six kids, from first waves to New Zealand teams, turned into the framework I wish I.d had.</p>
+      <button class="btn coral obig" id="ostart">Get started</button>
+      <button class="olink" id="ologin">I already have an account</button>
+    </div></div>`;
+    return;
+  }
+  const q = OQ[ob.step], v = ob.a[q.k];
+  const bar = `<div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div>`;
+  let body = "";
+  if (q.type === "text") body = `<input class="oin" id="oval" maxlength="80" placeholder="${esc(q.ph)}" value="${esc(v || "")}">${q.chips ? `<div class="ochips">${q.chips.map(c => `<button class="pchip ochip" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}`;
+  else body = `<div class="oopts">${q.opts.map(o => `<button class="oopt" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
+  el.innerHTML = `<div class="oq">${bar}<button class="olink oback" id="oback">Back</button><h2 class="oqt">${esc(q.title)}</h2>${body}
+    <button class="btn coral obig" id="onext">${ob.step === OQ.length - 1 ? "Pick my coach" : "Next"}</button></div>`;
+}
+function obNext() {
+  const q = OQ[ob.step];
+  if (q && q.type === "text") ob.a[q.k] = ($("oval")?.value || "").trim();
+  ob.step++;
+  if (ob.step >= OQ.length) {
+    profile = { ...ob.a, created: ymd(new Date()) }; store.set("sfc-profile", profile);
+    $("onb").hidden = true; ob = null; openPicker(true); return;
+  }
+  drawOnb();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#onb button"); if (!b || !ob) return;
+  if (b.id === "ostart") { ob.step = 0; drawOnb(); return; }
+  if (b.id === "ologin") { b.textContent = "Accounts are coming soon. Get started for now."; return; }
+  if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else ob.step--; drawOnb(); return; }
+  if (b.id === "onext") { obNext(); return; }
+  const q = OQ[ob.step];
+  if (b.classList.contains("ochip")) { const i = $("oval"); i.value = b.dataset.v; return; }
+  if (b.classList.contains("oopt")) {
+    if (q.type === "many") { const s = new Set(ob.a[q.k] || []); s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v); ob.a[q.k] = [...s]; drawOnb(); }
+    else { ob.a[q.k] = b.dataset.v; drawOnb(); setTimeout(obNext, 180); }
+  }
+});
+
 render();
-if (!coachSel) openPicker(true);
+if (!profile) openOnb(); else if (!coachSel) openPicker(true);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
