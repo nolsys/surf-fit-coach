@@ -137,6 +137,15 @@ function buildPlan(p) {
   if (imp.has("Bottom turn")) boost.push("lowerStrength");
   if (goals.has("Longboard style") || imp.has("Longboard footwork and noseriding") || imp.has("Tube riding")) boost.push("balance");
   if (goals.has("Stay injury-free") || older) boost.push("mobility");
+  const wk = (p.weak || "").toLowerCase();
+  if (/breath|cardio|fitness|puff|stamina|engine/.test(wk)) boost.unshift("conditioning");
+  if (/upper|arm|chest|shoulder|push/.test(wk)) boost.unshift("upperPush", "upperPull");
+  if (/paddle/.test(wk)) boost.unshift("paddle");
+  if (/pop.?up|slow to my feet/.test(wk)) boost.unshift("popup");
+  if (/leg|squat|knee/.test(wk)) boost.unshift("lowerStrength");
+  if (/core|abs|back/.test(wk)) boost.unshift("core");
+  if (/stiff|tight|mobil|flex/.test(wk)) boost.unshift("mobility");
+  if (/backhand|turn|snap|cutback/.test(wk)) boost.unshift("rotation");
   const n = { "15 minutes": 3, "30 minutes": 4, "45 minutes": 6, "60 minutes": 7, "90 minutes": 9 }[p.length] || 6;
   const days = +p.days || 3, beginner = p.skillLevel === "Beginner" || p.level === "Beginner";
   const fit = p.focus === "Just getting super fit";
@@ -147,7 +156,7 @@ function buildPlan(p) {
   WEEK[days].forEach(([type], wi) => {
     let [title, slotsBase] = SESS[type];
     if (fit) { title = FITNAME[type]; slotsBase = slotsBase.map(c => SWAP[c] || c); }
-    const slots = [...new Set([...boost.slice(0, 2), ...slotsBase])].concat(slotsBase).slice(0, 40);
+    const slots = [...new Set([...[...new Set(boost)].slice(0, 3), ...slotsBase])].concat(slotsBase).slice(0, 40);
     const used = new Set(), ex = [];
     for (const cat of slots) {
       if (ex.length >= n) break;
@@ -916,7 +925,7 @@ const OQ = [
   { k: "photos", type: "photos", title: "Show me your gear and space.", note: "Snap your equipment and where you train, so your mentor can fit exercises to what you've got. You can skip this." },
   { k: "days", type: "one", title: "How many days a week can you train?", opts: ["1", "2", "3", "4", "5", "6", "7"], grid: true },
   { k: "length", type: "one", title: "How long do you want each workout to be?", opts: ["15 minutes", "30 minutes", "45 minutes", "60 minutes", "90 minutes"], note: "Includes a short warm-up. You can change it any time." },
-  { k: "weak", type: "text", title: "What's the one thing you most want to fix?", ph: "e.g. I'm slow to my feet on bigger waves", chips: ["Slow pop-up", "Weak backhand", "Run out of paddle", "Nerves in heats"] }
+  { k: "weak", type: "text", title: "What's the one thing you most want to fix?", ph: "e.g. I'm slow to my feet on bigger waves", chips: ["Slow pop-up", "Weak backhand", "Run out of paddle", "Nerves in heats"], fitPh: "e.g. I run out of breath on stairs", fitChips: ["Run out of breath", "Weak upper body", "Weak legs", "Weak core", "Stiff and tight"] }
 ];
 let ob = null;
 const fitOnly = a => (a || {}).focus === "Just getting super fit";
@@ -941,7 +950,7 @@ function drawOnb() {
   if (q.type === "rate") body = `<div class="rates">${q.opts.map((o, i) => `<div class="rrow"><div class="rlab">${esc(o)}</div><div class="rseg">${RATE.map((r, j) => `<button class="rbtn" data-i="${i}" data-r="${j}" aria-pressed="${(v || {})[o] === j}">${r}</button>`).join("")}</div></div>`).join("")}</div>`;
   else if (q.type === "photos") body = `<div class="ophotos">${(v || []).map(src => `<img src="${src}" alt="">`).join("")}<label class="oadd">+ Add photo<input type="file" accept="image/*" capture="environment" id="ophoto" hidden></label></div>`;
   else if (q.type === "number") body = `<div class="onum"><input class="oin" id="oval" inputmode="decimal" maxlength="5" placeholder="${esc(q.ph)}" value="${esc(v || "")}"><span>kg</span></div>`;
-  else if (q.type === "text") body = `<input class="oin" id="oval" maxlength="80" placeholder="${esc(q.ph)}" value="${esc(v || "")}">${q.chips ? `<div class="ochips">${q.chips.map(c => `<button class="pchip ochip" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}`;
+  else if (q.type === "text") body = `<input class="oin" id="oval" maxlength="80" placeholder="${esc(fitOnly(ob.a) && q.fitPh || q.ph)}" value="${esc(v || "")}">${q.chips ? `<div class="ochips">${(fitOnly(ob.a) && q.fitChips || q.chips).map(c => `<button class="pchip ochip" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}`;
   else body = `<div class="oopts${q.type === "many" ? " chks" : ""}${q.grid ? " ogrid" : ""}">${q.opts.map(o => `<button class="oopt${q.type === "many" ? " chk" : ""}" role="${q.type === "many" ? "checkbox" : "button"}" aria-checked="${q.type === "many" ? (v || []).includes(o) : ""}" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" && !q.note ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
   if (q.note) body += `<p class="muted">${esc(q.note)}</p>`;
   el.innerHTML = `<div class="oq">${bar}<button class="olink oback" id="oback">Back</button><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)} asks</span></div><h2 class="oqt">${esc(q.title)}</h2>${body}
