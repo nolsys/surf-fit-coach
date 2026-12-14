@@ -12,8 +12,8 @@ export const LOOK_OPTIONS = {
 
 export const COACHES = [
   {
-    id: "tia", name: "Tia", tag: "Surfer girl", custom: true,
-    desc: "Stoked, sharp-eyed and straight up. Pick her hair, skin, build and wetsuit.",
+    id: "tia", name: "Tia", tag: "Surfer girl", custom: true, photos: ["img/coach-tia-1.jpg"],
+    desc: "Stoked, sharp-eyed and straight up. Charges the outer reefs and tells it like it is.",
     voice: { pitch: 1.15, rate: 1.0, gender: "f" },
     look: { hair: "Long", hairColour: "#f2d27a", skin: "#e8b896", build: "Athletic", suit: "#0057e6" },
     lines: {
@@ -131,6 +131,7 @@ export function line(c, key, vars = {}, faultKey) {
 const TINT = { tia: "#0f3b4a", kai: "#1b2f4a", dave: "#3a2c18", aroha: "#163a2e", nutz: "#3a2312", sarge: "#22303a", unit7: "#33161a" };
 export function avatar(c, look) {
   const L = { ...(c.look || {}), ...(look || {}) };
+  if (c.photos && c.photos.length) { const p = c.photos[Math.min(+(L.photo || 0), c.photos.length - 1)]; return `<img src="${p}" alt="${c.name}" style="width:100%;height:100%;object-fit:cover;display:block">`; }
   const id = "g" + c.id + Math.random().toString(36).slice(2, 7);
   const tint = TINT[c.id] || "#1b2f4a";
   const bg = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${tint}"/><stop offset="1" stop-color="#0a0f13"/></linearGradient><linearGradient id="${id}s" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs><rect width="120" height="120" fill="url(#${id})"/><g fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="1.2"><path d="M0 92 Q30 84 60 92 T120 90"/><path d="M0 100 Q30 92 60 100 T120 98"/><path d="M0 108 Q30 100 60 108 T120 106"/></g>`;
