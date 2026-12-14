@@ -449,7 +449,7 @@ document.addEventListener("click", e => {
   if (b.dataset.k) { pk.look[b.dataset.k] = b.dataset.v; drawPicker(); return; }
   if (b.id === "phear" && hasClips(["intro"], pk.id)) { playKeys(["intro"], pk.id); return; }
   if (b.id === "phear") { const keep = coachSel; coachSel = { id: pk.id, look: pk.look }; _voice = null; say(line(C(), "intro"), true); coachSel = keep; _voice = null; return; }
-  if (b.id === "psave") { coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); say((profile?.name ? `Kia ora ${profile.name}. ` : "") + line(C(), "intro"), true); return; }
+  if (b.id === "psave") { const first = pk.first; coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); if (first && !profile) { ob = { step: 0, a: { goals: [], gear: [], skills: [] } }; $("onb").hidden = false; drawOnb(); } say((profile?.name ? `Kia ora ${profile.name}. ` : "") + line(C(), "intro"), true); return; }
   if (b.id === "pclose") { $("picker").hidden = true; pk = null; }
 });
 
@@ -542,11 +542,22 @@ $("rback").onclick = () => { closeReplay(); $("summary").hidden = false; };
 
 /* ---------------- First-time welcome and setup ---------------- */
 let profile = store.get("sfc-profile", null);
+const SKILLS = [
+  ["Paddle out and push through or under whitewash", 0], ["Take off and ride straight to the beach", 0], ["Pop up using your knees", 0],
+  ["Duck dive under bigger waves", 1], ["Take off on the shoulder and angle down the face", 1], ["Pop up in one move, no knees", 1], ["Trim to speed up and slow down", 1], ["Bottom turn and top turn, forehand and backhand", 1], ["Kick out the back to finish a ride", 1],
+  ["Read the peak and sit in the right spot", 2], ["Catch the best set waves consistently", 2], ["Turns with speed, power and flow", 2], ["Link two manoeuvres on one wave (cutback, floater, re-entry)", 2]
+];
+const LEVELS = ["Developing", "Proficient", "Accomplished"], NCEA = ["Achieved", "Merit", "Excellence"];
+function skillLevel(ticks) { const t = new Set(ticks || []); const has = lv => SKILLS.filter(s => s[1] === lv).every(s => t.has(s[0])); const most = lv => SKILLS.filter(s => s[1] === lv).filter(s => t.has(s[0])).length >= Math.ceil(SKILLS.filter(s => s[1] === lv).length * 0.7); return most(2) && has(1) ? 2 : most(1) ? 1 : 0; }
 const OQ = [
-  { k: "name", type: "text", title: "What should your coach call you?", ph: "Your first name" },
-  { k: "level", type: "one", title: "Where's your surfing at?", opts: ["Just starting out", "Catching green waves", "Turning and linking", "Competing"] },
-  { k: "goals", type: "many", title: "What do you want from training?", opts: ["More paddle power", "Faster pop-up", "Stronger turns", "Get leaner", "Stay injury-free", "Compete better", "Longboard style"] },
+  { k: "name", type: "text", title: "What should I call you?", ph: "Your first name" },
+  { k: "age", type: "one", title: "How old are you?", opts: ["Under 13", "13 to 17", "18 to 29", "30 to 44", "45 to 59", "60+"] },
+  { k: "skills", type: "many", title: "Tick everything you can do in the surf.", opts: SKILLS.map(s => s[0]), note: "Be honest. This sets your level and your skill pathway." },
+  { k: "weight", type: "number", title: "What do you weigh?", ph: "kg", note: "Used to set your starting weights and track progress. You can skip this." },
+  { k: "body", type: "one", title: "Which is closest to your build?", opts: ["Lean and light", "Athletic", "Solid and strong", "Carrying a bit extra"] },
+  { k: "goals", type: "many", title: "What do you want from training?", opts: ["More paddle power", "Faster pop-up", "Stronger turns", "Explosive power", "Get leaner", "Build muscle", "Stay injury-free", "Compete better", "Longboard style"] },
   { k: "gear", type: "many", title: "What have you got to train with?", opts: ["Full gym", "Dumbbells or kettlebells", "Resistance bands", "Just my body"] },
+  { k: "photos", type: "photos", title: "Show me your gear and space.", note: "Snap your equipment and where you train, so your mentor can fit exercises to what you've got. You can skip this." },
   { k: "days", type: "one", title: "How many days a week can you train?", opts: ["2", "3", "4", "5"] },
   { k: "weak", type: "text", title: "What's the one thing you most want to fix?", ph: "e.g. I'm slow to my feet on bigger waves", chips: ["Slow pop-up", "Weak backhand", "Run out of paddle", "Nerves in heats"] }
 ];
@@ -568,24 +579,46 @@ function drawOnb() {
   const q = OQ[ob.step], v = ob.a[q.k];
   const bar = `<div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div>`;
   let body = "";
-  if (q.type === "text") body = `<input class="oin" id="oval" maxlength="80" placeholder="${esc(q.ph)}" value="${esc(v || "")}">${q.chips ? `<div class="ochips">${q.chips.map(c => `<button class="pchip ochip" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}`;
-  else body = `<div class="oopts">${q.opts.map(o => `<button class="oopt" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
-  el.innerHTML = `<div class="oq">${bar}<button class="olink oback" id="oback">Back</button><h2 class="oqt">${esc(q.title)}</h2>${body}
-    <button class="btn coral obig" id="onext">${ob.step === OQ.length - 1 ? "Pick my coach" : "Next"}</button></div>`;
+  if (q.type === "photos") body = `<div class="ophotos">${(v || []).map(src => `<img src="${src}" alt="">`).join("")}<label class="oadd">+ Add photo<input type="file" accept="image/*" capture="environment" id="ophoto" hidden></label></div>`;
+  else if (q.type === "number") body = `<div class="onum"><input class="oin" id="oval" inputmode="decimal" maxlength="5" placeholder="${esc(q.ph)}" value="${esc(v || "")}"><span>kg</span></div>`;
+  else if (q.type === "text") body = `<input class="oin" id="oval" maxlength="80" placeholder="${esc(q.ph)}" value="${esc(v || "")}">${q.chips ? `<div class="ochips">${q.chips.map(c => `<button class="pchip ochip" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}`;
+  else body = `<div class="oopts">${q.opts.map(o => `<button class="oopt" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" && !q.note ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
+  if (q.note) body += `<p class="muted">${esc(q.note)}</p>`;
+  el.innerHTML = `<div class="oq">${bar}<button class="olink oback" id="oback">Back</button><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)} asks</span></div><h2 class="oqt">${esc(q.title)}</h2>${body}
+    <button class="btn coral obig" id="onext">${ob.step === OQ.length - 1 ? "Build my plan" : (q.type === "number" || q.type === "photos") && !(v && v.length) ? "Skip for now" : "Next"}</button></div>`;
 }
+function showSummary() {
+  const p = profile, lv = LEVELS.indexOf(p.level), next = SKILLS.filter(s => !(p.skills || []).includes(s[0])).sort((x, y) => x[1] - y[1]).slice(0, 3);
+  $("onb").hidden = false;
+  $("onb").innerHTML = `<div class="oq"><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)}</span></div>
+    <h2 class="oqt">${p.name ? esc(p.name) + ", here's" : "Here's"} your starting point.</h2>
+    <div class="card"><div class="muted">Surf level</div><div class="big" style="font-size:34px">${esc(p.level)}</div><div class="muted">Matches NCEA surfing ${esc(p.ncea)}</div>
+      ${next.length ? `<p style="margin:10px 0 4px"><b>Next skills to unlock</b></p><ul style="margin:0;padding-left:18px">${next.map(s => `<li>${esc(s[0])}</li>`).join("")}</ul>` : `<p>You've ticked every skill. Time to sharpen it for competition.</p>`}</div>
+    <div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase()) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}</p></div>
+    <button class="btn coral obig" id="odone">Start training with ${esc(C().name)}</button></div>`;
+  ob = { step: OQ.length, a: {} };
+  say(line(C(), "go"), true);
+}
+document.addEventListener("change", e => {
+  if (e.target.id !== "ophoto" || !ob) return; const f = e.target.files[0]; if (!f) return;
+  const img = new Image(); img.onload = () => { const c = document.createElement("canvas"), s = Math.min(1, 640 / Math.max(img.width, img.height)); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); ob.a.photos = [...(ob.a.photos || []), c.toDataURL("image/jpeg", 0.7)].slice(-6); URL.revokeObjectURL(img.src); drawOnb(); };
+  img.src = URL.createObjectURL(f);
+});
 function obNext() {
   const q = OQ[ob.step];
-  if (q && q.type === "text") ob.a[q.k] = ($("oval")?.value || "").trim();
+  if (q && (q.type === "text" || q.type === "number")) ob.a[q.k] = ($("oval")?.value || "").trim();
   ob.step++;
   if (ob.step >= OQ.length) {
-    profile = { ...ob.a, created: ymd(new Date()) }; store.set("sfc-profile", profile);
-    $("onb").hidden = true; ob = null; openPicker(true); return;
+    const lv = skillLevel(ob.a.skills);
+    profile = { ...ob.a, level: LEVELS[lv], ncea: NCEA[lv], created: ymd(new Date()) }; store.set("sfc-profile", profile);
+    showSummary(); return;
   }
   drawOnb();
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("#onb button"); if (!b || !ob) return;
-  if (b.id === "ostart") { ob.step = 0; drawOnb(); return; }
+  if (b.id === "ostart") { $("onb").hidden = true; ob = null; openPicker(true); return; }
+  if (b.id === "odone") { $("onb").hidden = true; ob = null; render(); return; }
   if (b.id === "ologin") { b.textContent = "Accounts are coming soon. Get started for now."; return; }
   if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else ob.step--; drawOnb(); return; }
   if (b.id === "onext") { obNext(); return; }
@@ -598,5 +631,5 @@ document.addEventListener("click", e => {
 });
 
 render();
-if (!profile) openOnb(); else if (!coachSel) openPicker(true);
+if (!coachSel) openOnb(); else if (!profile) { ob = { step: 0, a: { goals: [], gear: [], skills: [] } }; $("onb").hidden = false; drawOnb(); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
