@@ -25,7 +25,7 @@ function sayK(keys, text, force) { if (hasClips(keys)) { try { speechSynthesis.c
 
 /* ---------------- Plan ---------------- */
 // [id, name, sets, reps, rest seconds, live coach key or null, cue]
-const PLAN = [
+let PLAN = [
   { d: "Mon", name: "Lower power + legs", ex: [
     ["boxjump", "Box jumps or jump squats", 4, "5", 90, "squat", "Land soft, full reset each rep."],
     ["squat", "Back squat or trap bar deadlift", 4, "5", 120, "squat", "Heavy. Drive up fast."],
@@ -52,6 +52,109 @@ const PLAN = [
   { d: "Sat", name: "Long surf", rest: true, ex: [] },
   { d: "Sun", name: "Full rest", rest: true, ex: [] }
 ];
+
+/* ---------------- Plan builder: makes the week from the user's answers ---------------- */
+// [id, name, category, equipment (gym|db|bands|body), sets, reps, rest s, live key, cue, kind (power|strength|size)]
+const LIB = [
+ ["boxjump","Box jumps","lowerPower","body",4,"5",90,"squat","Land soft, full reset each rep.","power"],
+ ["jumpsq","Jump squats","lowerPower","body",4,"6",75,"squat","Explode up, land quiet.","power"],
+ ["broad","Broad jumps","lowerPower","body",4,"5",90,null,"Stick the landing like an air.","power"],
+ ["bounds","Lateral bounds","lowerPower","body",3,"6/side",60,null,"Jump sideways, stick on one leg.","power"],
+ ["kbswing","Kettlebell swings","lowerPower","db",4,"12",60,"hinge","Snap the hips, arms just guide.","power"],
+ ["trapdl","Trap bar deadlift","lowerStrength","gym",4,"5",120,"hinge","Heavy. Drive up fast.","strength"],
+ ["backsq","Back squat","lowerStrength","gym",4,"5",120,"squat","Brace, sit deep, drive up.","strength"],
+ ["goblet","Goblet squat","lowerStrength","db",3,"10",60,"squat","Sit deep between the knees.","size"],
+ ["splitsq","Bulgarian split squat","lowerStrength","db",3,"8/side",60,null,"Front knee tracks over toes. Bottom-turn strength.","strength"],
+ ["rdl","Romanian deadlift","lowerStrength","db",3,"10",60,"hinge","Hinge, soft knees, flat back.","size"],
+ ["sldl","Single-leg RDL","lowerStrength","body",3,"8/side",60,"hinge","Balance and hamstrings.","strength"],
+ ["bwsquat","Tempo bodyweight squat","lowerStrength","body",3,"15",45,"squat","3 seconds down, fast up.","size"],
+ ["bandsq","Banded squat","lowerStrength","bands",3,"15",45,"squat","Push the knees out against the band.","size"],
+ ["pullup","Pull-ups","upperPull","gym",4,"6-8",90,null,"Full hang to chin over bar. Paddle power.","strength"],
+ ["latpd","Lat pulldown","upperPull","gym",4,"8-12",75,null,"Pull elbows to ribs.","size"],
+ ["dbrow","Dumbbell row","upperPull","db",3,"10",60,null,"Pull to the hip.","size"],
+ ["bandrow","Band row","upperPull","bands",3,"15",45,null,"Squeeze the shoulder blades.","size"],
+ ["invrow","Inverted row (table or bar)","upperPull","body",3,"10",60,null,"Body straight, chest to the edge.","strength"],
+ ["expush","Explosive push-ups","upperPush","body",4,"5",60,"pushup","Hands leave the floor. Pop-up power.","power"],
+ ["pushup","Push-ups","upperPush","body",3,"12",60,"pushup","Straight body line, chest to the floor.","size"],
+ ["dbpress","Dumbbell bench press","upperPush","db",3,"10",60,null,"Control down, push fast.","size"],
+ ["incline","Incline dumbbell press","upperPush","db",3,"10",60,null,"Upper chest.","size"],
+ ["bandpress","Band chest press","upperPush","bands",3,"15",45,null,"Punch forward, slow return.","size"],
+ ["paddlepull","Band paddle pulls","paddle","bands",3,"60 s",45,null,"Lie face down, alternate arms like paddling.","strength"],
+ ["swimmer","Prone swimmers","paddle","body",3,"12",45,null,"Lift chest, sweep arms like a stroke.","strength"],
+ ["facepull","Band pull-aparts and face pulls","paddle","bands",3,"15",45,null,"Shoulder health for paddling.","size"],
+ ["rowerg","Row intervals","paddle","gym",1,"10 min",60,null,"30 s hard, 30 s easy.","strength"],
+ ["popup","Surf pop-ups","popup","body",3,"8",60,"popup","Snap to stance, chest up, no knees.","power"],
+ ["popupburpee","Pop-up burpees","popup","body",3,"8",60,"popup","Land in your surf stance every rep.","power"],
+ ["medslam","Med ball slams","rotation","gym",4,"6",60,null,"Reach tall, slam hard.","power"],
+ ["rotthrow","Rotational med ball throws","rotation","gym",3,"8/side",60,null,"Power from the hips, like a snap.","power"],
+ ["chop","Cable or band woodchops","rotation","bands",3,"10/side",45,null,"Rotate through the trunk. Top turns.","strength"],
+ ["russian","Russian twists","rotation","body",3,"20",45,null,"Rotate shoulders, not just arms.","strength"],
+ ["plank","Plank","core","body",3,"45 s",45,null,"Squeeze glutes, ribs down.","strength"],
+ ["deadbug","Dead bugs","core","body",3,"10/side",45,null,"Low back stays flat.","strength"],
+ ["kneeraise","Hanging knee raises","core","gym",3,"12",45,null,"Curl the hips up, no swinging.","strength"],
+ ["copen","Copenhagen plank","core","body",3,"20 s/side",45,null,"Inner thigh strength for carves.","strength"],
+ ["slbalance","Single-leg balance reach","balance","body",3,"8/side",30,null,"Stay tall, reach long. Board control.","strength"],
+ ["crossstep","Cross-step footwork drill","balance","body",3,"60 s",30,null,"Walk a taped line without looking down.","strength"],
+ ["calf","Single-leg calf raises","balance","body",3,"12/side",45,null,"Full stretch, pause at the top. Ankle strength.","strength"],
+ ["ankle","Knee-to-wall ankle mobility","mobility","body",2,"10/side",30,null,"Drive the knee past the toes, heel down.","strength"],
+ ["hipopen","90/90 hip switches","mobility","body",2,"8/side",30,null,"Open hips for low stances.","strength"],
+ ["tspine","Thoracic rotations","mobility","body",2,"10/side",30,null,"Rotation for turns and paddling.","strength"],
+ ["circuit","Finisher: swings, burpees, mountain climbers","conditioning","body",1,"10 min",60,null,"40 s on, 20 s off.","power"]
+];
+const SESS = {
+  lower: ["Lower power + legs", ["lowerPower", "lowerStrength", "lowerStrength", "balance", "core", "mobility", "lowerPower", "core", "balance"]],
+  upper: ["Upper power + paddle", ["upperPush", "upperPull", "paddle", "upperPush", "upperPull", "core", "paddle", "rotation", "mobility"]],
+  rotation: ["Lower + rotation", ["lowerPower", "rotation", "lowerStrength", "rotation", "balance", "core", "popup", "mobility", "lowerStrength"]],
+  full: ["Full body surf strength", ["lowerPower", "upperPull", "lowerStrength", "upperPush", "rotation", "core", "paddle", "balance", "mobility"]],
+  skills: ["Surf skills + conditioning", ["popup", "balance", "rotation", "lowerPower", "core", "paddle", "conditioning", "mobility", "balance"]],
+  mobility: ["Mobility + core", ["mobility", "mobility", "core", "balance", "core", "mobility", "balance", "core", "mobility"]],
+  size: ["Upper size + paddle", ["upperPull", "upperPush", "upperPull", "upperPush", "paddle", "core", "rotation", "paddle", "mobility"]]
+};
+const WEEK = { 1: [["full"]], 2: [["lower"], ["upper"]], 3: [["lower"], ["upper"], ["rotation"]], 4: [["lower"], ["upper"], ["rotation"], ["size"]], 5: [["lower"], ["upper"], ["skills"], ["rotation"], ["size"]], 6: [["lower"], ["upper"], ["skills"], ["rotation"], ["size"], ["mobility"]], 7: [["lower"], ["upper"], ["skills"], ["rotation"], ["size"], ["mobility"], ["mobility"]] };
+const DAYSET = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
+const DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function buildPlan(p) {
+  const g = p.gear || [];
+  const eq = new Set(["body"]);
+  if (g.includes("Full gym")) ["gym", "db", "bands"].forEach(x => eq.add(x));
+  if (g.includes("Dumbbells or kettlebells")) eq.add("db");
+  if (g.includes("Resistance bands")) eq.add("bands");
+  const young = p.age === "Under 13", teen = p.age === "13 to 17", older = p.age === "60+" || p.age === "45 to 59";
+  if (young) { eq.clear(); eq.add("body"); eq.add("bands"); }
+  const goals = new Set(p.goals || []), imp = new Set(p.improve || []);
+  const boost = [];
+  if (goals.has("Faster pop-up") || imp.has("Pop-up")) boost.push("popup");
+  if (goals.has("More paddle power") || imp.has("Paddling and fitness in the water") || imp.has("Duck diving")) boost.push("paddle");
+  if (goals.has("Stronger turns") || ["Top turn and snaps", "Cutbacks", "Re-entries", "Backhand surfing"].some(x => imp.has(x))) boost.push("rotation");
+  if (goals.has("Explosive power") || imp.has("Airs")) boost.push("lowerPower");
+  if (imp.has("Bottom turn")) boost.push("lowerStrength");
+  if (goals.has("Longboard style") || imp.has("Longboard footwork and noseriding") || imp.has("Tube riding")) boost.push("balance");
+  if (goals.has("Stay injury-free") || older) boost.push("mobility");
+  const n = { "15 minutes": 3, "30 minutes": 4, "45 minutes": 6, "60 minutes": 7, "90 minutes": 9 }[p.length] || 6;
+  const days = +p.days || 3, beginner = p.skillLevel === "Beginner" || p.level === "Beginner";
+  const plan = DN.map(d => ({ d, name: "Surf or rest", rest: true, ex: [] }));
+  WEEK[days].forEach(([type], wi) => {
+    const [title, slotsBase] = SESS[type];
+    const slots = [...new Set([...boost.slice(0, 2), ...slotsBase])].concat(slotsBase).slice(0, 40);
+    const used = new Set(), ex = [];
+    for (const cat of slots) {
+      if (ex.length >= n) break;
+      const opts = LIB.filter(x => x[2] === cat && eq.has(x[3]) && !used.has(x[0]) && !(young && x[9] === "power" && x[2] === "lowerStrength"));
+      if (!opts.length) continue;
+      const pick = opts[(wi + ex.length) % opts.length]; used.add(pick[0]);
+      let [id, name, , , sets, reps, rest, live, cue, kind] = pick;
+      if (beginner || young) sets = Math.max(2, sets - 1);
+      if (n <= 3) sets = Math.min(sets, 3);
+      if (goals.has("Build muscle") && kind !== "power" && /^\d+$/.test(reps)) reps = "8-12";
+      if (teen && /^5$/.test(reps) && kind === "strength") reps = "8";
+      ex.push([id, name, sets, reps, rest, live, cue]);
+    }
+    if (goals.has("Get leaner") && n >= 6 && !used.has("circuit")) ex.push(["circuit", "Finisher: swings, burpees, mountain climbers", 1, "10 min", 60, null, "40 s on, 20 s off."]);
+    plan[DAYSET[days][wi]] = { d: DN[DAYSET[days][wi]], name: title, ex };
+  });
+  return plan;
+}
+
 const LIVE = { squat: "Squat", hinge: "Hinge / RDL", pushup: "Push-up", popup: "Surf pop-up" };
 
 const now = new Date();
@@ -65,8 +168,8 @@ function renderToday() {
   const p = PLAN[dayIdx], date = ymd(now);
   let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${esc(C().name)}</b></span></button></header>
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
-  <div class="banner"><div>${p.d}</div><h2>${esc(p.name)}</h2></div>`;
-  if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>Surf, mobility or rest. Recovery is training too.</p></div>`;
+  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}</div>`;
+  if (p.rest) h += `<div class="card"><h3>Surf or rest</h3><p>Get in the water if there are waves, or take a full rest day. Recovery is training too.</p></div>`;
   for (const e of p.ex) {
     const [id, name, sets, reps, rest, live, cue] = e, k = `${date}_${id}`, r = LOG[k] || { s: [] };
     let rows = "";
@@ -629,7 +732,7 @@ function obNext() {
 document.addEventListener("click", e => {
   const b = e.target.closest("#onb button"); if (!b || !ob) return;
   if (b.id === "ostart") { $("onb").hidden = true; ob = null; openPicker(true); return; }
-  if (b.id === "odone") { $("onb").hidden = true; ob = null; render(); return; }
+  if (b.id === "odone") { $("onb").hidden = true; ob = null; PLAN = buildPlan(profile); render(); return; }
   if (b.id === "ologin") { b.textContent = "Accounts are coming soon. Get started for now."; return; }
   if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else ob.step--; drawOnb(); return; }
   if (b.id === "onext") { obNext(); return; }
@@ -643,5 +746,6 @@ document.addEventListener("click", e => {
 });
 
 render();
+if (profile) { PLAN = buildPlan(profile); render(); }
 if (!coachSel) openOnb(); else if (!profile) { ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; $("onb").hidden = false; drawOnb(); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
