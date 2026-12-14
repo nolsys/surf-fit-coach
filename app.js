@@ -1,5 +1,6 @@
 // Surf Fit Coach — plan, logging and live camera form coaching for surfers.
 import { COACHES, LOOK_OPTIONS, coachById, line, avatar } from "./coaches.js";
+import { DEMOS, demoFor, drawDemo, poseAt } from "./demo.js";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
 const $ = id => document.getElementById(id);
@@ -211,7 +212,7 @@ function renderToday() {
     }
     h += `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>${esc(name)}</h3><span class="tag">${sets} × ${esc(reps)}</span></div>
       <div class="muted">${esc(cue)} Rest ${rest}s.</div>
-      <div class="row">${liveFor(id, live) ? `<button class="btn coral" data-live="${liveFor(id, live)}">🎥 Coach me live</button>` : ""}<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a></div>
+      <div class="row">${liveFor(id, live) ? `<button class="btn coral" data-live="${liveFor(id, live)}">🎥 Coach me live</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(liveFor(id, live) || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">▶ Watch ${esc(C().name.split(" ").pop())}</button>` : `<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a>`}</div>
       <div class="sets">${rows}</div></div>`;
   }
   return h;
@@ -256,7 +257,8 @@ document.addEventListener("click", e => {
   if (b.id === "coachchip") { openPicker(); return; }
   if (b.dataset.tab) { tab = b.dataset.tab; render(); scrollTo(0, 0); return; }
   if (b.dataset.day) { dayIdx = +b.dataset.day; render(); return; }
-  if (b.dataset.live) { openCoach(b.dataset.live); return; }
+  if (b.dataset.demo) { openDemo(b.dataset.demo, b.dataset.name, b.dataset.cue, b.dataset.dlive); return; }
+  if (b.dataset.live) { closeDemo(); openCoach(b.dataset.live); return; }
   if (b.classList.contains("tick")) {
     const r = LOG[b.dataset.k] ||= { s: [] }, v = r.s[b.dataset.i] ||= {}; v.d = !v.d; store.set("sfc-log", LOG);
     b.setAttribute("aria-pressed", v.d); if (v.d) sayK(["setDone" + (+b.dataset.i + 1)], line(C(), "setDone", { n: +b.dataset.i + 1 }));
@@ -782,6 +784,50 @@ $("go").onclick = () => {
 $("close").onclick = closeCoach;
 $("flip").onclick = async () => { facing = facing === "user" ? "environment" : "user"; try { await startCamera(); } catch {} };
 $("exsel").onchange = e => { curEx = e.target.value; $("exname").textContent = LIVE[curEx]; resetSet(); say(SETUP[curEx], true); };
+
+/* ---------------- Animated mentor demo ---------------- */
+let demoRaf = 0, demoState = null;
+function mentorFace() {
+  const img = new Image(), c = C(), html = avatar(c, myLook());
+  const m = html.match(/src="([^"]+)"/);
+  if (m) img.src = m[1];
+  else if (html.trim().startsWith("<svg")) img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(html.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
+  return img;
+}
+function openDemo(id, name, cue, live) {
+  const demo = DEMOS[demoFor(id, live)]; if (!demo) return;
+  let el = $("demo");
+  if (!el) { el = document.createElement("div"); el.id = "demo"; document.body.appendChild(el); }
+  const c = C(), first = c.name.split(" ").pop();
+  el.innerHTML = `<div class="dtop"><span class="cav">${avatar(c, myLook())}</span><div><div class="muted">${esc(c.name)} shows you</div><h2>${esc(name)}</h2></div><button class="olink" id="dclose" aria-label="Close">✕</button></div>
+    <div class="dstage"><canvas id="dcv"></canvas><div class="dcount" id="dcount"></div></div>
+    <div class="dtip" id="dtip"></div>
+    <div class="dctl"><button class="btn ghost" id="dslow" aria-pressed="false">Slow-mo</button><button class="btn ghost" id="dsound" aria-pressed="true">Voice on</button>${live ? `<button class="btn coral" data-live="${esc(live)}">🎥 Coach me live</button>` : ""}</div>
+    <p class="muted dnote">Your mentor talks you through it. <a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">See real videos</a></p>`;
+  el.hidden = false; document.body.style.overflow = "hidden";
+  const cv2 = $("dcv"), ctx2 = cv2.getContext("2d"), dpr = Math.min(2, devicePixelRatio || 1);
+  const size = () => { const r = cv2.getBoundingClientRect(); cv2.width = r.width * dpr; cv2.height = r.height * dpr; };
+  size();
+  const tips = [cue, ...demo.tips].filter(Boolean);
+  demoState = { demo, tips, face: mentorFace(), ms: 0, last: performance.now(), speed: 1, cycle: -1, tip: -1, sound: true, size };
+  const showTip = (i) => { demoState.tip = i; $("dtip").textContent = tips[i % tips.length]; if (demoState.sound) say((i === 0 ? `Watch me. ` : "") + tips[i % tips.length], true); };
+  const frame = (now) => {
+    demoRaf = requestAnimationFrame(frame);
+    const s = demoState; s.ms += (now - s.last) * s.speed; s.last = now;
+    drawDemo(ctx2, cv2.width, cv2.height, s.demo, s.ms, { face: s.face });
+    const { cycle } = poseAt(s.demo, s.ms);
+    if (cycle !== s.cycle) { s.cycle = cycle; $("dcount").textContent = cycle ? `Rep ${cycle}` : ""; if (cycle % 2 === 0) showTip(cycle / 2); }
+  };
+  cancelAnimationFrame(demoRaf); demoRaf = requestAnimationFrame(frame);
+}
+function closeDemo() { cancelAnimationFrame(demoRaf); demoState = null; const el = $("demo"); if (el) el.hidden = true; document.body.style.overflow = ""; try { speechSynthesis.cancel(); } catch {} }
+document.addEventListener("click", e => {
+  const b = e.target.closest("#demo button"); if (!b || !demoState) return;
+  if (b.id === "dclose") closeDemo();
+  if (b.id === "dslow") { demoState.speed = demoState.speed === 1 ? 0.4 : 1; b.setAttribute("aria-pressed", demoState.speed < 1); }
+  if (b.id === "dsound") { demoState.sound = !demoState.sound; b.textContent = demoState.sound ? "Voice on" : "Voice off"; b.setAttribute("aria-pressed", demoState.sound); if (!demoState.sound) try { speechSynthesis.cancel(); } catch {} }
+});
+addEventListener("resize", () => demoState?.size());
 
 /* ---------------- Coach picker ---------------- */
 let pk = null;
