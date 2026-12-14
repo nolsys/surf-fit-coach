@@ -790,7 +790,9 @@ let demoRaf = 0, demoState = null, VIDS = {};
 fetch("video/manifest.json").then(r => r.json()).then(j => VIDS = j || {}).catch(() => {});
 // Real (AI-made) clips, when we have them: VIDS["tia/popup"] = "video/tia-popup.mp4"
 function mentorFace() {
-  const img = new Image(), c = C(), html = avatar(c, myLook());
+  const img = new Image(), c = C();
+  if (c.photos?.length) { img.src = c.photos[0]; return img; }
+  const html = avatar(c, myLook());
   const m = html.match(/src="([^"]+)"/);
   if (m) img.src = m[1];
   else if (html.trim().startsWith("<svg")) img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(html.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"'));
@@ -853,7 +855,7 @@ function drawPicker() {
   const ch = (k, vals, label) => `<div class="prow"><span>${label}</span><div class="sws">${vals.map(v => `<button class="pchip" data-k="${k}" data-v="${v}" aria-pressed="${look[k] === v}">${v}</button>`).join("")}</div></div>`;
   $("picker").innerHTML = `<div class="pin"><div class="okicker">Wayfinder</div><h2>${pk.first ? "Pick your mentor." : "Your mentor."}</h2><p class="muted">They watch every rep, call your cues and cheer you on. Swap any time.</p>
     <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><div class="tag">${esc(c.tag)}</div><p>${esc(c.desc)}</p><button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button></div></div>
-    ${c.photos ? (c.photos.length > 1 ? `<div class="card"><div class="prow"><span>Look</span><div class="sws">${c.photos.map((p, i) => `<button class="sw" data-k="photo" data-v="${i}" aria-pressed="${+(look.photo || 0) === i}" style="width:56px;height:56px;background:url(${p}) center/cover"></button>`).join("")}</div></div></div>` : "") : c.custom ? `<div class="card">${ch("hair", LOOK_OPTIONS.hair, "Hair")}${sw("hairColour", LOOK_OPTIONS.hairColour)}${sw("skin", LOOK_OPTIONS.skin)}${ch("build", LOOK_OPTIONS.build, "Build")}${sw("suit", LOOK_OPTIONS.suit)}</div>` : ""}
+    ${c.photos ? (c.photos.length > 1 ? `<div class="card"><div class="prow"><span>Look</span><div class="sws">${c.photos.map((p, i) => `<button class="sw" data-k="photo" data-v="${i}" aria-pressed="${+(look.photo || 0) === i}" style="width:56px;height:56px;background:url(${p}) ${(c.photoPos || [])[i] || "center"}/cover"></button>`).join("")}</div></div></div>` : "") : c.custom ? `<div class="card">${ch("hair", LOOK_OPTIONS.hair, "Hair")}${sw("hairColour", LOOK_OPTIONS.hairColour)}${sw("skin", LOOK_OPTIONS.skin)}${ch("build", LOOK_OPTIONS.build, "Build")}${sw("suit", LOOK_OPTIONS.suit)}</div>` : ""}
     <div class="pgrid">${COACHES.map(x => `<button class="pcard" data-coach="${x.id}" aria-pressed="${x.id === pk.id}"><span class="cav">${avatar(x, x.id === pk.id ? look : null)}</span><b>${esc(x.name)}</b><span class="muted">${esc(x.tag)}</span></button>`).join("")}</div>
     <div class="row" style="position:sticky;bottom:0;background:var(--bg);padding:12px 0"><button class="btn coral" id="psave">Train with ${esc(c.name)}</button>${pk.first ? "" : `<button class="btn ghost" id="pclose">Cancel</button>`}</div></div>`;
 }
