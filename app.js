@@ -1,14 +1,29 @@
 // Surf Fit Coach — plan, logging and live camera form coaching for surfers.
 import { COACHES, LOOK_OPTIONS, coachById, line, avatar } from "./coaches.js";
 import { DEMOS, demoFor, drawDemo, poseAt } from "./demo.js";
+import * as acct from "./account.js";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (acct.SYNC_KEYS.includes(k)) { try { localStorage.setItem("sfc-updated", String(Date.now())); } catch {} queuePush(); } }
 };
+/* ---------------- Account and cloud save ---------------- */
+let acctUser = null, pushT = 0, acc = null;
+const snapshot = () => Object.fromEntries(acct.SYNC_KEYS.map(k => [k, store.get(k, null)]));
+function queuePush() { if (!acctUser) return; clearTimeout(pushT); pushT = setTimeout(() => acct.push(snapshot(), +localStorage.getItem("sfc-updated") || Date.now()).catch(() => {}), 2000); }
+// After sign-in: newer cloud copy wins and reloads once; otherwise this phone's copy is saved up.
+async function syncAfterSignIn() {
+  const cloud = await acct.pull().catch(() => null), local = +localStorage.getItem("sfc-updated") || 0;
+  if (cloud && cloud.data && Date.parse(cloud.updated_at) > local) {
+    for (const k of acct.SYNC_KEYS) { const v = cloud.data[k]; if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }
+    localStorage.setItem("sfc-updated", String(Date.parse(cloud.updated_at)));
+    if (!sessionStorage.getItem("sfc-synced")) { sessionStorage.setItem("sfc-synced", "1"); location.reload(); return true; }
+  } else if (localStorage.getItem("sfc-profile")) await acct.push(snapshot(), local || Date.now()).catch(() => {});
+  return false;
+}
 
 /* ---------------- Coach ---------------- */
 let coachSel = store.get("sfc-coach", null);
@@ -216,7 +231,7 @@ function renderToday() {
   const p = PLAN[dayIdx], date = ymd(now);
   let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${esc(C().name)}</b></span></button></header>
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
-  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>` : ""}</div>`;
+  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? ` · <button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
   if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p></div>`;
   for (const e of p.ex) {
     const [id, name, sets, reps, rest, live, cue] = e, k = `${date}_${id}`, r = LOG[k] || { s: [] };
@@ -1003,6 +1018,43 @@ const OQ = [
   { k: "weak", type: "text", title: "What's the one thing you most want to fix?", ph: "e.g. I'm slow to my feet on bigger waves", chips: ["Slow pop-up", "Weak backhand", "Run out of paddle", "Nerves in heats"], fitPh: "e.g. I run out of breath on stairs", fitChips: ["Run out of breath", "Weak upper body", "Weak legs", "Weak core", "Stiff and tight"] }
 ];
 let ob = null;
+function drawAcct() {
+  const el = $("onb"); el.hidden = false;
+  const head = { save: "Save your plan", login: "Welcome back", me: "Your account" }[acc.mode];
+  let body;
+  if (acc.mode === "me") body = `<p>Signed in as <b>${esc(acctUser?.email || "")}</b>. Your plan, mentor and training log save to your account, so they follow you to any phone.</p>
+    <button class="btn coral obig" id="accclose">Done</button><button class="olink" id="accout">Sign out</button><button class="olink" id="accdel">Delete my account data</button>`;
+  else if (acc.step === "code") body = `<p>We've emailed a 6-digit code to <b>${esc(acc.email)}</b>. Type it here, or tap the link in the email.</p>
+    <input class="oin" id="acccode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code">
+    <button class="btn coral obig" id="accverify">Sign in</button><button class="olink" id="accback">Use a different email</button>`;
+  else body = `<p>${acc.mode === "save" ? "Pop in your email so your plan and progress are saved and follow you to any phone. No password needed." : "Pop in the email you signed up with and we'll send you a sign-in code."}</p>
+    <input class="oin" id="accemail" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(acc.email || "")}">
+    <button class="btn coral obig" id="accsend">Email me a code</button>${acc.mode === "save" ? `<button class="olink" id="accskip">Skip for now</button>` : `<button class="olink" id="accskip">Back</button>`}`;
+  el.innerHTML = `<div class="oq"><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)}</span></div><h2 class="oqt">${head}</h2>${body}${acc.msg ? `<p class="muted" style="margin-top:10px">${esc(acc.msg)}</p>` : ""}</div>`;
+}
+function openAcct(mode, after) { acc = { mode: acctUser ? "me" : mode, step: "email", after }; drawAcct(); }
+function closeAcct() { const after = acc?.after; acc = null; $("onb").hidden = true; if (after) after(); else render(); }
+document.addEventListener("click", async e => {
+  const b = e.target.closest("#onb button"); if (!b || !acc) return;
+  if (b.id === "accskip") { if (acc.mode === "login") { acc = null; openOnb(); } else closeAcct(); return; }
+  if (b.id === "accclose") { closeAcct(); return; }
+  if (b.id === "accback") { acc.step = "email"; acc.msg = ""; drawAcct(); return; }
+  if (b.id === "accsend") {
+    const email = ($("accemail").value || "").trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { acc.msg = "That email doesn't look right."; drawAcct(); return; }
+    acc.email = email; acc.msg = "Sending..."; drawAcct();
+    try { await acct.sendCode(email); acc.step = "code"; acc.msg = ""; } catch (err) { acc.msg = /rate|seconds/i.test(err?.message || "") ? "Hang on a minute, then try again." : "Couldn't send the email. Check your connection and try again."; }
+    drawAcct(); return;
+  }
+  if (b.id === "accverify") {
+    const code = ($("acccode").value || "").replace(/\D/g, ""); if (code.length !== 6) { acc.msg = "The code is 6 digits."; drawAcct(); return; }
+    acc.msg = "Checking..."; drawAcct();
+    try { acctUser = await acct.verifyCode(acc.email, code); if (await syncAfterSignIn()) return; profile = store.get("sfc-profile", null); coachSel = store.get("sfc-coach", coachSel); if (profile) PLAN = buildPlan(profile); closeAcct(); if (!profile && !ob) openOnb(); }
+    catch { acc.msg = "That code didn't work. Check it, or send a new one."; drawAcct(); }
+    return;
+  }
+  if (b.id === "accout") { await acct.signOut(); acctUser = null; closeAcct(); return; }
+  if (b.id === "accdel") { if (b.dataset.sure) { await acct.deleteMyData(); acctUser = null; closeAcct(); } else { b.dataset.sure = "1"; b.textContent = "Tap again to delete your saved data from our server"; } return; }
+});
 const fitOnly = a => (a || {}).focus === "Just getting super fit";
 const skipQ = i => OQ[i] && ((OQ[i].surf && fitOnly(ob.a)) || (ob.edit && !ob.edit.includes(OQ[i].k)));
 const isLastQ = () => { let i = ob.step + 1; while (skipQ(i)) i++; return i >= OQ.length; };
@@ -1068,8 +1120,8 @@ function obNext() {
 document.addEventListener("click", e => {
   const b = e.target.closest("#onb button"); if (!b || !ob) return;
   if (b.id === "ostart") { $("onb").hidden = true; ob = null; openPicker(true); return; }
-  if (b.id === "odone") { $("onb").hidden = true; ob = null; PLAN = buildPlan(profile); render(); return; }
-  if (b.id === "ologin") { b.textContent = "Accounts are coming soon. Get started for now."; return; }
+  if (b.id === "odone") { $("onb").hidden = true; ob = null; PLAN = buildPlan(profile); if (acct.enabled() && !acctUser) openAcct("save", () => render()); else render(); return; }
+  if (b.id === "ologin") { if (acct.enabled()) { ob = null; openAcct("login"); } else b.textContent = "Accounts are coming soon. Get started for now."; return; }
   if (b.id === "oback" && ob.edit) { let i = ob.step - 1; while (i >= 0 && skipQ(i)) i--; if (i < 0) closeEdit(false); else { ob.step = i; drawOnb(); } return; }
   if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else { ob.step--; while (ob.step > 0 && skipQ(ob.step)) ob.step--; } drawOnb(); return; }
   if (b.id === "onext") { obNext(); return; }
@@ -1087,4 +1139,6 @@ if (profile) { PLAN = buildPlan(profile); render(); }
 if (!coachSel) openOnb(); else if (!profile) { ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; $("onb").hidden = false; drawOnb(); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-document.addEventListener("click", e => { if (e.target.closest("#editplan")) openEdit(); });
+document.addEventListener("click", e => { if (e.target.closest("#editplan")) openEdit(); if (e.target.closest("#acctbtn")) openAcct("save"); });
+
+if (acct.enabled()) acct.currentUser().then(async u => { acctUser = u; if (u && await syncAfterSignIn()) return; if (profile) render(); }).catch(() => {});
