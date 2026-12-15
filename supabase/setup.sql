@@ -9,3 +9,4 @@ create policy "own row read"   on public.profiles for select using (auth.uid() =
 create policy "own row insert" on public.profiles for insert with check (auth.uid() = id);
 create policy "own row update" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
 create policy "own row delete" on public.profiles for delete using (auth.uid() = id);
+grant select, insert, update, delete on public.profiles to authenticated;

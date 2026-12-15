@@ -1024,12 +1024,12 @@ function drawAcct() {
   let body;
   if (acc.mode === "me") body = `<p>Signed in as <b>${esc(acctUser?.email || "")}</b>. Your plan, mentor and training log save to your account, so they follow you to any phone.</p>
     <button class="btn coral obig" id="accclose">Done</button><button class="olink" id="accout">Sign out</button><button class="olink" id="accdel">Delete my account data</button>`;
-  else if (acc.step === "code") body = `<p>We've emailed a 6-digit code to <b>${esc(acc.email)}</b>. Type it here, or tap the link in the email.</p>
+  else if (acc.step === "code") body = `<p>Check your email at <b>${esc(acc.email)}</b> and tap the sign-in link. It opens Wayfinder signed in. If the email shows a 6-digit code instead, type it here.</p>
     <input class="oin" id="acccode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code">
     <button class="btn coral obig" id="accverify">Sign in</button><button class="olink" id="accback">Use a different email</button>`;
-  else body = `<p>${acc.mode === "save" ? "Pop in your email so your plan and progress are saved and follow you to any phone. No password needed." : "Pop in the email you signed up with and we'll send you a sign-in code."}</p>
+  else body = `<p>${acc.mode === "save" ? "Pop in your email so your plan and progress are saved and follow you to any phone. No password needed." : "Pop in the email you signed up with and we'll send you a sign-in link."}</p>
     <input class="oin" id="accemail" type="email" autocomplete="email" placeholder="you@example.com" value="${esc(acc.email || "")}">
-    <button class="btn coral obig" id="accsend">Email me a code</button>${acc.mode === "save" ? `<button class="olink" id="accskip">Skip for now</button>` : `<button class="olink" id="accskip">Back</button>`}`;
+    <button class="btn coral obig" id="accsend">Email me a sign-in link</button>${acc.mode === "save" ? `<button class="olink" id="accskip">Skip for now</button>` : `<button class="olink" id="accskip">Back</button>`}`;
   el.innerHTML = `<div class="oq"><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)}</span></div><h2 class="oqt">${head}</h2>${body}${acc.msg ? `<p class="muted" style="margin-top:10px">${esc(acc.msg)}</p>` : ""}</div>`;
 }
 function openAcct(mode, after) { acc = { mode: acctUser ? "me" : mode, step: "email", after }; drawAcct(); }

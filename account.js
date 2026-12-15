@@ -1,7 +1,7 @@
 // Accounts and cloud save (Supabase). Fill these two in from the Supabase project's API settings.
 // The anon key is safe to be public: the database rules (supabase/setup.sql) only let each person see their own row.
-export const SUPABASE_URL = "";
-export const SUPABASE_ANON_KEY = "";
+export const SUPABASE_URL = "https://qrnacbxfvqeqcmhzdlwr.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_5duAYuP96iv5k7q3Ni28qA_O2ydeJdm";
 export const SYNC_KEYS = ["sfc-profile", "sfc-coach", "sfc-log", "sfc-form"];
 
 let sb = null;
