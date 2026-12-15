@@ -26,6 +26,21 @@ function sayK(keys, text, force) { if (hasClips(keys)) { try { speechSynthesis.c
 
 /* ---------------- Plan ---------------- */
 // [id, name, sets, reps, rest seconds, live coach key or null, cue]
+// Gear reader server (see worker/). Leave empty until it's deployed; then the app reads gear from photos.
+const GEAR_API = "";
+async function readGear(dataUrl) {
+  if (!GEAR_API || !ob) return;
+  ob.gearMsg = "Checking your photo for gear..."; drawOnb();
+  try {
+    const r = await fetch(GEAR_API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ image: dataUrl }) });
+    if (!r.ok) throw 0;
+    const { gear = [], seen = "" } = await r.json();
+    if (!ob) return;
+    ob.a.gear = [...new Set([...(ob.a.gear || []).filter(g => g !== "Just my body" || !gear.length), ...gear])];
+    ob.gearMsg = gear.length ? `Spotted: ${seen || gear.join(", ")}. I've ticked ${gear.join(", ")} for you.` : "I couldn't spot any gear in that one. Your ticked gear still counts.";
+  } catch { if (ob) ob.gearMsg = "Couldn't read that photo right now. Your ticked gear still counts."; }
+  if (ob) drawOnb();
+}
 let PLAN = [
   { d: "Mon", name: "Lower power + legs", ex: [
     ["boxjump", "Box jumps or jump squats", 4, "5", 90, "squat", "Land soft, full reset each rep."],
@@ -1011,7 +1026,7 @@ function drawOnb() {
   const bar = `<div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div>`;
   let body = "";
   if (q.type === "rate") body = `<div class="rates">${q.opts.map((o, i) => `<div class="rrow"><div class="rlab">${esc(o)}</div><div class="rseg">${RATE.map((r, j) => `<button class="rbtn" data-i="${i}" data-r="${j}" aria-pressed="${(v || {})[o] === j}">${r}</button>`).join("")}</div></div>`).join("")}</div>`;
-  else if (q.type === "photos") body = `<div class="ophotos">${(v || []).map(src => `<img src="${src}" alt="">`).join("")}<label class="oadd">+ Add photo<input type="file" accept="image/*" capture="environment" id="ophoto" hidden></label></div>`;
+  else if (q.type === "photos") body = `<div class="ophotos">${(v || []).map(src => `<img src="${src}" alt="">`).join("")}<label class="oadd">+ Add photo<input type="file" accept="image/*" capture="environment" id="ophoto" hidden></label></div>${ob.gearMsg ? `<p class="muted" style="margin-top:10px">${esc(ob.gearMsg)}</p>` : ""}`;
   else if (q.type === "number") body = `<div class="onum"><input class="oin" id="oval" inputmode="decimal" maxlength="5" placeholder="${esc(q.ph)}" value="${esc(v || "")}"><span>kg</span></div>`;
   else if (q.type === "text") body = `<input class="oin" id="oval" maxlength="80" placeholder="${esc(fitOnly(ob.a) && q.fitPh || q.ph)}" value="${esc(v || "")}">${q.chips ? `<div class="ochips">${(fitOnly(ob.a) && q.fitChips || q.chips).map(c => `<button class="pchip ochip" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : ""}`;
   else body = `<div class="oopts${q.type === "many" ? " chks" : ""}${q.grid ? " ogrid" : ""}">${q.opts.map(o => `<button class="oopt${q.type === "many" ? " chk" : ""}" role="${q.type === "many" ? "checkbox" : "button"}" aria-checked="${q.type === "many" ? (v || []).includes(o) : ""}" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" && !q.note ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
@@ -1033,7 +1048,7 @@ function showSummary() {
 }
 document.addEventListener("change", e => {
   if (e.target.id !== "ophoto" || !ob) return; const f = e.target.files[0]; if (!f) return;
-  const img = new Image(); img.onload = () => { const c = document.createElement("canvas"), s = Math.min(1, 640 / Math.max(img.width, img.height)); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); ob.a.photos = [...(ob.a.photos || []), c.toDataURL("image/jpeg", 0.7)].slice(-6); URL.revokeObjectURL(img.src); drawOnb(); };
+  const img = new Image(); img.onload = () => { const c = document.createElement("canvas"), s = Math.min(1, 640 / Math.max(img.width, img.height)); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); const du = c.toDataURL("image/jpeg", 0.7); ob.a.photos = [...(ob.a.photos || []), du].slice(-6); URL.revokeObjectURL(img.src); drawOnb(); readGear(du); };
   img.src = URL.createObjectURL(f);
 });
 function obNext() {
