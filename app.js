@@ -1,7 +1,7 @@
 // Surf Fit Coach — plan, logging and live camera form coaching for surfers.
 import { COACHES, LOOK_OPTIONS, coachById, line, avatar } from "./coaches.js";
 import { DEMOS, demoFor, drawDemo, poseAt } from "./demo.js";
-import * as acct from "./account.js";
+import * as acct from "./account.js?v=2";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
 const $ = id => document.getElementById(id);
