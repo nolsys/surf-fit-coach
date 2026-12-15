@@ -12,7 +12,7 @@ export const LOOK_OPTIONS = {
 
 export const COACHES = [
   {
-    id: "tia", name: "Tia", tag: "Surfer girl", custom: true, photos: ["img/coach-tia-1.jpg", "img/coach-tia-2.jpg"], photoPos: ["center", "50% 4%"],
+    id: "tia", name: "Tia", tag: "Surfer girl", custom: true, photos: ["img/coach-tia-1.jpg", "img/coach-tia-3.jpg", "img/coach-tia-4.jpg", "img/coach-tia-5.jpg", "img/coach-tia-2.jpg"], photoPos: ["center", "center", "center", "center", "50% 4%"],
     desc: "Stoked, sharp-eyed and straight up. Charges the outer reefs and tells it like it is.",
     voice: { pitch: 1.15, rate: 1.0, gender: "f" },
     look: { hair: "Long", hairColour: "#f2d27a", skin: "#e8b896", build: "Athletic", suit: "#0057e6" },
@@ -28,7 +28,7 @@ export const COACHES = [
     }
   },
   {
-    id: "kai", name: "Kai", tag: "Surfer guy", custom: true,
+    id: "kai", photos: ["img/coach-kai-2.jpg", "img/coach-kai-1.jpg", "img/coach-kai-3.jpg", "img/coach-kai-4.jpg"], name: "Kai", tag: "Surfer guy", custom: true,
     desc: "Laid-back charger who keeps it simple. Pick his hair, skin, build and wetsuit.",
     voice: { pitch: 0.95, rate: 0.98, gender: "m" },
     look: { hair: "Short", hairColour: "#6b3f1f", skin: "#c68a5e", build: "Athletic", suit: "#0c1b2a" },
@@ -44,7 +44,7 @@ export const COACHES = [
     }
   },
   {
-    id: "dave", name: "Old Mate Dave", tag: "Kiwi longboarder",
+    id: "dave", photos: ["img/coach-dave-1.jpg"], name: "Old Mate Dave", tag: "Kiwi longboarder",
     desc: "Fifty years in the water and nothing rattles him. Chilled, dry and full of wisdom.",
     voice: { pitch: 0.85, rate: 0.9, gender: "m" },
     lines: {
@@ -59,7 +59,7 @@ export const COACHES = [
     }
   },
   {
-    id: "aroha", name: "Aroha", tag: "Calm breath coach",
+    id: "aroha", photos: ["img/coach-aroha-1.jpg"], name: "Aroha", tag: "Calm breath coach",
     desc: "Soft-spoken and grounded. Brilliant for breathwork, mobility and the visualisations.",
     voice: { pitch: 1.05, rate: 0.85, gender: "f" },
     lines: {
@@ -74,7 +74,7 @@ export const COACHES = [
     }
   },
   {
-    id: "nutz", name: "Nutz", tag: "Hyped squirrel",
+    id: "nutz", photos: ["img/coach-nutz-1.jpg"], name: "Nutz", tag: "Hyped squirrel",
     desc: "Way too much energy. Loses his mind over every clean rep.",
     voice: { pitch: 1.6, rate: 1.15, gender: "m" },
     lines: {
@@ -89,7 +89,7 @@ export const COACHES = [
     }
   },
   {
-    id: "sarge", name: "Sarge", tag: "Seal drill sergeant",
+    id: "sarge", photos: ["img/coach-sarge-1.jpg"], name: "Sarge", tag: "Seal drill sergeant",
     desc: "Barks orders, takes no excuses, secretly proud of you.",
     voice: { pitch: 0.75, rate: 1.05, gender: "m" },
     lines: {
@@ -104,7 +104,7 @@ export const COACHES = [
     }
   },
   {
-    id: "unit7", name: "Unit 7", tag: "Robot coach",
+    id: "unit7", photos: ["img/coach-unit7-1.jpg"], name: "Unit 7", tag: "Robot coach",
     desc: "Deep-voiced training robot. Precise, calm and slightly ominous.",
     voice: { pitch: 0.5, rate: 0.88, gender: "m" },
     lines: {
