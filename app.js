@@ -55,9 +55,9 @@ let PLAN = [
 ];
 
 /* ---------------- Plan builder: makes the week from the user's answers ---------------- */
-// [id, name, category, equipment (gym|db|bands|body), sets, reps, rest s, live key, cue, kind (power|strength|size)]
+// [id, name, category, equipment (gym|db|bands|bar|medball|cardio|box|body), sets, reps, rest s, live key, cue, kind (power|strength|size)]
 const LIB = [
- ["boxjump","Box jumps","lowerPower","body",4,"5",90,"squat","Land soft, full reset each rep.","power"],
+ ["boxjump","Box jumps","lowerPower","box",4,"5",90,"squat","Land soft, full reset each rep.","power"],
  ["jumpsq","Jump squats","lowerPower","body",4,"6",75,"squat","Explode up, land quiet.","power"],
  ["broad","Broad jumps","lowerPower","body",4,"5",90,null,"Stick the landing like an air.","power"],
  ["bounds","Lateral bounds","lowerPower","body",3,"6/side",60,null,"Jump sideways, stick on one leg.","power"],
@@ -70,7 +70,7 @@ const LIB = [
  ["sldl","Single-leg RDL","lowerStrength","body",3,"8/side",60,"hinge","Balance and hamstrings.","strength"],
  ["bwsquat","Tempo bodyweight squat","lowerStrength","body",3,"15",45,"squat","3 seconds down, fast up.","size"],
  ["bandsq","Banded squat","lowerStrength","bands",3,"15",45,"squat","Push the knees out against the band.","size"],
- ["pullup","Pull-ups","upperPull","gym",4,"6-8",90,null,"Full hang to chin over bar. Paddle power.","strength"],
+ ["pullup","Pull-ups","upperPull","bar",4,"6-8",90,null,"Full hang to chin over bar. Paddle power.","strength"],
  ["latpd","Lat pulldown","upperPull","gym",4,"8-12",75,null,"Pull elbows to ribs.","size"],
  ["dbrow","Dumbbell row","upperPull","db",3,"10",60,null,"Pull to the hip.","size"],
  ["bandrow","Band row","upperPull","bands",3,"15",45,null,"Squeeze the shoulder blades.","size"],
@@ -83,16 +83,16 @@ const LIB = [
  ["paddlepull","Band paddle pulls","paddle","bands",3,"60 s",45,null,"Lie face down, alternate arms like paddling.","strength"],
  ["swimmer","Prone swimmers","paddle","body",3,"12",45,null,"Lift chest, sweep arms like a stroke.","strength"],
  ["facepull","Band pull-aparts and face pulls","paddle","bands",3,"15",45,null,"Shoulder health for paddling.","size"],
- ["rowerg","Row intervals","paddle","gym",1,"10 min",60,null,"30 s hard, 30 s easy.","strength"],
+ ["rowerg","Row intervals","paddle","cardio",1,"10 min",60,null,"30 s hard, 30 s easy.","strength"],
  ["popup","Surf pop-ups","popup","body",3,"8",60,"popup","Snap to stance, chest up, no knees.","power"],
  ["popupburpee","Pop-up burpees","popup","body",3,"8",60,"popup","Land in your surf stance every rep.","power"],
- ["medslam","Med ball slams","rotation","gym",4,"6",60,null,"Reach tall, slam hard.","power"],
- ["rotthrow","Rotational med ball throws","rotation","gym",3,"8/side",60,null,"Power from the hips, like a snap.","power"],
+ ["medslam","Med ball slams","rotation","medball",4,"6",60,null,"Reach tall, slam hard.","power"],
+ ["rotthrow","Rotational med ball throws","rotation","medball",3,"8/side",60,null,"Power from the hips, like a snap.","power"],
  ["chop","Cable or band woodchops","rotation","bands",3,"10/side",45,null,"Rotate through the trunk. Top turns.","strength"],
  ["russian","Russian twists","rotation","body",3,"20",45,null,"Rotate shoulders, not just arms.","strength"],
  ["plank","Plank","core","body",3,"45 s",45,null,"Squeeze glutes, ribs down.","strength"],
  ["deadbug","Dead bugs","core","body",3,"10/side",45,null,"Low back stays flat.","strength"],
- ["kneeraise","Hanging knee raises","core","gym",3,"12",45,null,"Curl the hips up, no swinging.","strength"],
+ ["kneeraise","Hanging knee raises","core","bar",3,"12",45,null,"Curl the hips up, no swinging.","strength"],
  ["copen","Copenhagen plank","core","body",3,"20 s/side",45,null,"Inner thigh strength for carves.","strength"],
  ["slbalance","Single-leg balance reach","balance","body",3,"8/side",30,null,"Stay tall, reach long. Board control.","strength"],
  ["crossstep","Cross-step footwork drill","balance","body",3,"60 s",30,null,"Walk a taped line without looking down.","strength"],
@@ -103,7 +103,7 @@ const LIB = [
  ["circuit","Finisher: swings, burpees, mountain climbers","conditioning","body",1,"10 min",60,null,"40 s on, 20 s off.","power"],
  ["burpee","Burpees","conditioning","body",4,"10",45,null,"Chest to floor, jump at the top.","power"],
  ["climber","Mountain climbers","conditioning","body",3,"40 s",30,null,"Hips low, knees fast.","power"],
- ["bikeint","Bike or rower sprints","conditioning","gym",1,"8 x 20 s",60,null,"All out 20 s, easy 40 s.","power"],
+ ["bikeint","Bike or rower sprints","conditioning","cardio",1,"8 x 20 s",60,null,"All out 20 s, easy 40 s.","power"],
  ["sled","Sled push","conditioning","gym",4,"20 m",90,null,"Low angle, drive the legs.","power"],
  ["dbcomplex","Dumbbell complex","conditioning","db",3,"6 each",90,null,"Deadlift, row, clean, press, squat. No putting it down.","power"],
  ["skater","Skater hops","conditioning","body",3,"30 s",30,null,"Side to side, stick each one.","power"],
@@ -124,9 +124,9 @@ const DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 function buildPlan(p) {
   const g = p.gear || [];
   const eq = new Set(["body"]);
-  if (g.includes("Full gym")) ["gym", "db", "bands"].forEach(x => eq.add(x));
-  if (g.includes("Dumbbells or kettlebells")) eq.add("db");
-  if (g.includes("Resistance bands")) eq.add("bands");
+  if (g.includes("Full gym")) ["gym", "db", "bands", "bar", "medball", "cardio", "box"].forEach(x => eq.add(x));
+  const GEAR = { "Dumbbells or kettlebells": "db", "Resistance bands": "bands", "Pull-up bar": "bar", "Medicine ball": "medball", "Rower, bike or ski erg": "cardio", "Box, bench or step": "box" };
+  for (const k in GEAR) if (g.includes(k)) eq.add(GEAR[k]);
   const young = p.age === "Under 13", teen = p.age === "13 to 17", older = p.age === "60+" || p.age === "45 to 59";
   if (young) { eq.clear(); eq.add("body"); eq.add("bands"); }
   const goals = new Set(p.goals || []), imp = new Set(p.improve || []);
@@ -148,7 +148,7 @@ function buildPlan(p) {
   if (/stiff|tight|mobil|flex/.test(wk)) boost.unshift("mobility");
   if (/backhand|turn|snap|cutback/.test(wk)) boost.unshift("rotation");
   const n = { "15 minutes": 3, "30 minutes": 4, "45 minutes": 6, "60 minutes": 7, "90 minutes": 9 }[p.length] || 6;
-  const days = +p.days || 3, beginner = p.skillLevel === "Beginner" || p.level === "Beginner";
+  const days = Math.min(7, Math.max(1, parseInt(p.days, 10) || 3)), beginner = p.skillLevel === "Beginner" || p.level === "Beginner";
   const fit = p.focus === "Just getting super fit";
   if (fit || goals.has("Get super fit") || goals.has("Cardio and endurance") || goals.has("General fitness")) boost.unshift("conditioning");
   const FITNAME = { lower: "Legs + power", upper: "Upper body", rotation: "Full body + core", full: "Full body", skills: "Conditioning", size: "Upper body size", mobility: "Mobility + core" };
@@ -201,7 +201,7 @@ function renderToday() {
   const p = PLAN[dayIdx], date = ymd(now);
   let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${esc(C().name)}</b></span></button></header>
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
-  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}</div>`;
+  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>` : ""}</div>`;
   if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p></div>`;
   for (const e of p.ex) {
     const [id, name, sets, reps, rest, live, cue] = e, k = `${date}_${id}`, r = LOG[k] || { s: [] };
@@ -981,7 +981,7 @@ const OQ = [
   { k: "weight", type: "number", title: "What do you weigh?", ph: "kg", note: "Used to set your starting weights and track progress. You can skip this." },
   { k: "body", type: "one", title: "Which is closest to your build?", opts: ["Lean and light", "Athletic", "Solid and strong", "Carrying a bit extra"] },
   { k: "goals", type: "many", title: "What do you want from training?", opts: ["More paddle power", "Faster pop-up", "Stronger turns", "Explosive power", "Get leaner", "Build muscle", "Stay injury-free", "Compete better", "Longboard style", "General fitness", "Cardio and endurance", "Get super fit"] },
-  { k: "gear", type: "many", title: "What have you got to train with?", opts: ["Full gym", "Dumbbells or kettlebells", "Resistance bands", "Just my body"] },
+  { k: "gear", type: "many", title: "What have you got to train with?", opts: ["Full gym", "Dumbbells or kettlebells", "Resistance bands", "Pull-up bar", "Medicine ball", "Rower, bike or ski erg", "Box, bench or step", "Just my body"], note: "Tick everything you can use. Your workouts only use this gear." },
   { k: "photos", type: "photos", title: "Show me your gear and space.", note: "Snap your equipment and where you train, so your mentor can fit exercises to what you've got. You can skip this." },
   { k: "days", type: "one", title: "How many days a week can you train?", opts: ["1", "2", "3", "4", "5", "6", "7"], grid: true },
   { k: "length", type: "one", title: "How long do you want each workout to be?", opts: ["15 minutes", "30 minutes", "45 minutes", "60 minutes", "90 minutes"], note: "Includes a short warm-up. You can change it any time." },
@@ -989,7 +989,10 @@ const OQ = [
 ];
 let ob = null;
 const fitOnly = a => (a || {}).focus === "Just getting super fit";
-const skipQ = i => OQ[i] && OQ[i].surf && fitOnly(ob.a);
+const skipQ = i => OQ[i] && ((OQ[i].surf && fitOnly(ob.a)) || (ob.edit && !ob.edit.includes(OQ[i].k)));
+const isLastQ = () => { let i = ob.step + 1; while (skipQ(i)) i++; return i >= OQ.length; };
+function openEdit() { ob = { edit: ["gear", "photos", "days", "length"], a: JSON.parse(JSON.stringify(profile || {})), step: 0 }; while (skipQ(ob.step)) ob.step++; $("onb").hidden = false; drawOnb(); }
+function closeEdit(save) { if (save) { profile = { ...profile, ...ob.a }; store.set("sfc-profile", profile); PLAN = buildPlan(profile); } $("onb").hidden = true; ob = null; render(); }
 function openOnb() { ob = { step: -1, a: { goals: [], gear: [] } }; $("onb").hidden = false; drawOnb(); }
 function drawOnb() {
   const el = $("onb");
@@ -1014,7 +1017,7 @@ function drawOnb() {
   else body = `<div class="oopts${q.type === "many" ? " chks" : ""}${q.grid ? " ogrid" : ""}">${q.opts.map(o => `<button class="oopt${q.type === "many" ? " chk" : ""}" role="${q.type === "many" ? "checkbox" : "button"}" aria-checked="${q.type === "many" ? (v || []).includes(o) : ""}" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" && !q.note ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
   if (q.note) body += `<p class="muted">${esc(q.note)}</p>`;
   el.innerHTML = `<div class="oq">${bar}<button class="olink oback" id="oback">Back</button><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)} asks</span></div><h2 class="oqt">${esc(q.title)}</h2>${body}
-    <button class="btn coral obig" id="onext">${ob.step === OQ.length - 1 ? "Build my plan" : (q.type === "number" || q.type === "photos") && !(v && v.length) ? "Skip for now" : "Next"}</button></div>`;
+    <button class="btn coral obig" id="onext">${isLastQ() ? (ob.edit ? "Update my plan" : "Build my plan") : (q.type === "number" || q.type === "photos") && !(v && v.length) ? "Skip for now" : "Next"}</button></div>`;
 }
 function showSummary() {
   const p = profile, sk = p.skills || {}, next = SKILLS.filter(s => (+sk[s[0]] || 0) < 2).sort((x, y) => x[1] - y[1] || (+sk[x[0]] || 0) - (+sk[y[0]] || 0)).slice(0, 3);
@@ -1038,6 +1041,7 @@ function obNext() {
   if (q && (q.type === "text" || q.type === "number")) ob.a[q.k] = ($("oval")?.value || "").trim();
   ob.step++;
   while (skipQ(ob.step)) ob.step++;
+  if (ob.edit && ob.step >= OQ.length) { closeEdit(true); return; }
   if (ob.step >= OQ.length) {
     const lv = skillLevel(ob.a.skills);
     const ci = COMP.indexOf(ob.a.comp);
@@ -1051,6 +1055,7 @@ document.addEventListener("click", e => {
   if (b.id === "ostart") { $("onb").hidden = true; ob = null; openPicker(true); return; }
   if (b.id === "odone") { $("onb").hidden = true; ob = null; PLAN = buildPlan(profile); render(); return; }
   if (b.id === "ologin") { b.textContent = "Accounts are coming soon. Get started for now."; return; }
+  if (b.id === "oback" && ob.edit) { let i = ob.step - 1; while (i >= 0 && skipQ(i)) i--; if (i < 0) closeEdit(false); else { ob.step = i; drawOnb(); } return; }
   if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else { ob.step--; while (ob.step > 0 && skipQ(ob.step)) ob.step--; } drawOnb(); return; }
   if (b.id === "onext") { obNext(); return; }
   const q = OQ[ob.step];
@@ -1066,3 +1071,5 @@ render();
 if (profile) { PLAN = buildPlan(profile); render(); }
 if (!coachSel) openOnb(); else if (!profile) { ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; $("onb").hidden = false; drawOnb(); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+document.addEventListener("click", e => { if (e.target.closest("#editplan")) openEdit(); });
