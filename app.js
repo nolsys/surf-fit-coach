@@ -114,6 +114,8 @@ const LIB = [
  ["swimmer","Prone swimmers","paddle","body",3,"12",45,null,"Lift chest, sweep arms like a stroke.","strength"],
  ["facepull","Band pull-aparts and face pulls","paddle","bands",3,"15",45,null,"Shoulder health for paddling.","size"],
  ["rowerg","Row intervals","paddle","cardio",1,"10 min",60,null,"30 s hard, 30 s easy.","strength"],
+ ["bander","Band external rotation","paddle","bands",3,"12/side",45,null,"Towel under the elbow, elbow at your side. Rotate out slow. Balances the paddling muscles.","strength"],
+ ["ytw","Prone Y-T-W raises","paddle","body",3,"6 each",45,null,"Face down, thumbs up. Lift arms into a Y, T then W. Back of the shoulders.","strength"],
  ["popup","Surf pop-ups","popup","body",3,"8",60,"popup","Snap to stance, chest up, no knees.","power"],
  ["popupburpee","Pop-up burpees","popup","body",3,"8",60,"popup","Land in your surf stance every rep.","power"],
  ["medslam","Med ball slams","rotation","medball",4,"6",60,null,"Reach tall, slam hard.","power"],
@@ -130,6 +132,7 @@ const LIB = [
  ["ankle","Knee-to-wall ankle mobility","mobility","body",2,"10/side",30,null,"Drive the knee past the toes, heel down.","strength"],
  ["hipopen","90/90 hip switches","mobility","body",2,"8/side",30,null,"Open hips for low stances.","strength"],
  ["tspine","Thoracic rotations","mobility","body",2,"10/side",30,null,"Rotation for turns and paddling.","strength"],
+ ["textend","Upper-back extensions over a roller","mobility","body",2,"10",30,null,"Roller or rolled towel under the upper back, hands behind head. Arch over it. Better paddle posture.","strength"],
  ["circuit","Finisher: swings, burpees, mountain climbers","conditioning","body",1,"10 min",60,null,"40 s on, 20 s off.","power"],
  ["burpee","Burpees","conditioning","body",4,"10",45,null,"Chest to floor, jump at the top.","power"],
  ["climber","Mountain climbers","conditioning","body",3,"40 s",30,null,"Hips low, knees fast.","power"],
@@ -168,6 +171,7 @@ function buildPlan(p) {
   if (imp.has("Bottom turn")) boost.push("lowerStrength");
   if (goals.has("Longboard style") || imp.has("Longboard footwork and noseriding") || imp.has("Tube riding")) boost.push("balance");
   if (goals.has("Stay injury-free") || older) boost.push("mobility");
+  if (p.age === "60+") boost.push("balance"); // WHO: 65+ need balance + strength work 3+ days a week
   const wk = (p.weak || "").toLowerCase();
   if (/breath|cardio|fitness|puff|stamina|engine/.test(wk)) boost.unshift("conditioning");
   if (/upper|arm|chest|shoulder|push/.test(wk)) boost.unshift("upperPush", "upperPull");
