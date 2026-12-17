@@ -92,6 +92,7 @@ const LIB = [
  ["broad","Broad jumps","lowerPower","body",4,"5",90,null,"Stick the landing like an air.","power"],
  ["bounds","Lateral bounds","lowerPower","body",3,"6/side",60,null,"Jump sideways, stick on one leg.","power"],
  ["kbswing","Kettlebell swings","lowerPower","db",4,"12",60,"hinge","Snap the hips, arms just guide.","power"],
+ ["chairstand","Fast chair stands","lowerPower","body",3,"8",60,"squat","Sit down slow, stand up as fast as you can. Leg power without the landing impact.","power"],
  ["trapdl","Trap bar deadlift","lowerStrength","gym",4,"5",120,"hinge","Heavy. Drive up fast.","strength"],
  ["backsq","Back squat","lowerStrength","gym",4,"5",120,"squat","Brace, sit deep, drive up.","strength"],
  ["goblet","Goblet squat","lowerStrength","db",3,"10",60,"squat","Sit deep between the knees.","size"],
@@ -123,6 +124,7 @@ const LIB = [
  ["chop","Cable or band woodchops","rotation","bands",3,"10/side",45,null,"Rotate through the trunk. Top turns.","strength"],
  ["russian","Russian twists","rotation","body",3,"20",45,null,"Rotate shoulders, not just arms.","strength"],
  ["plank","Plank","core","body",3,"45 s",45,null,"Squeeze glutes, ribs down.","strength"],
+ ["sideplank","Side plank","core","body",3,"30 s/side",45,null,"Elbow under shoulder, hips high, body in one line. Trunk endurance for long paddles.","strength"],
  ["deadbug","Dead bugs","core","body",3,"10/side",45,null,"Low back stays flat.","strength"],
  ["kneeraise","Hanging knee raises","core","bar",3,"12",45,null,"Curl the hips up, no swinging.","strength"],
  ["copen","Copenhagen plank","core","body",3,"20 s/side",45,null,"Inner thigh strength for carves.","strength"],
@@ -137,6 +139,7 @@ const LIB = [
  ["burpee","Burpees","conditioning","body",4,"10",45,null,"Chest to floor, jump at the top.","power"],
  ["climber","Mountain climbers","conditioning","body",3,"40 s",30,null,"Hips low, knees fast.","power"],
  ["bikeint","Bike or rower sprints","conditioning","cardio",1,"8 x 20 s",60,null,"All out 20 s, easy 40 s.","power"],
+ ["rsprint","Repeat sprints (paddle-style)","conditioning","cardio",1,"10 x 10 s",60,null,"10 s all out, start the next one every 40 s. Like sprinting for wave after wave. Ski erg is closest to paddling.","power"],
  ["sled","Sled push","conditioning","gym",4,"20 m",90,null,"Low angle, drive the legs.","power"],
  ["dbcomplex","Dumbbell complex","conditioning","db",3,"6 each",90,null,"Deadlift, row, clean, press, squat. No putting it down.","power"],
  ["skater","Skater hops","conditioning","body",3,"30 s",30,null,"Side to side, stick each one.","power"],
@@ -219,7 +222,7 @@ const LIVE = { squat: "Squat", hinge: "Hinge / RDL", pushup: "Push-up", popup: "
 const EXLIVE = { goblet: "squat", backsq: "squat", bwsquat: "squat", bandsq: "squat", squat: "squat", boxjump: "jump", jumpsq: "jump", broad: "jump", bounds: "jump", skater: "jump",
   splitsq: "lunge", lunge: "lunge", rdl: "hinge", trapdl: "hinge", sldl: "hinge", kbswing: "swing", pushup: "pushup", expush: "pushup", dbpress: "press", incline: "press", bandpress: "press",
   pullup: "pull", pullup2: "pull", latpd: "pull", dbrow: "pull", row: "pull", bandrow: "pull", invrow: "pull", facepull: "pull", lateral: "raise", popup: "popup", popupburpee: "popup",
-  burpee: "burpee", climber: "climber", medslam: "slam", slam: "slam", rotthrow: "rotate", chop: "rotate", russian: "rotate", tspine: "rotate", hipopen: "hip9090", plank: "plank", copen: "plank",
+  burpee: "burpee", climber: "climber", medslam: "slam", slam: "slam", rotthrow: "rotate", chop: "rotate", russian: "rotate", tspine: "rotate", hipopen: "hip9090", plank: "plank", copen: "plank", sideplank: "plank", chairstand: "squat", rsprint: "t_sprint",
   deadbug: "deadbug", kneeraise: "kneeraise", slbalance: "balance", calf: "calf", paddlepull: "paddle", swimmer: "paddle", ankle: "ankle", crossstep: "t_steps",
   rowerg: "t_row", bikeint: "t_sprint", sled: "t_sled", circuit: "t_circuit", zone2: "t_zone2", dbcomplex: "t_complex" };
 const liveFor = (id, given) => EXLIVE[id] || given || null;

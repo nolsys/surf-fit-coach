@@ -9,3 +9,4 @@ Clearly supported, low-risk changes go to `app.js` on a `research/YYYY-MM-DD` br
 
 ## Runs
 - [2026-12-16](2026-12-16.md): sprint paddling and shoulder ER:IR balance, surfer's shoulder, pop-up strength, turning power, older surfers and balance, SMI warm-up.
+- [2026-12-17](2026-12-17.md): repeat-sprint paddle conditioning, back as the top overuse site, fast power training for 60+, youth strength training, Nordic curls.
