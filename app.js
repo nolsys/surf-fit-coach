@@ -92,6 +92,7 @@ const LIB = [
  ["broad","Broad jumps","lowerPower","body",4,"5",90,null,"Stick the landing like an air.","power"],
  ["bounds","Lateral bounds","lowerPower","body",3,"6/side",60,null,"Jump sideways, stick on one leg.","power"],
  ["kbswing","Kettlebell swings","lowerPower","db",4,"12",60,"hinge","Snap the hips, arms just guide.","power"],
+ ["chairstand","Fast chair stands","lowerPower","body",3,"8",60,"squat","Sit down slow, stand up as fast as you can. Leg power without the landing impact.","power"],
  ["trapdl","Trap bar deadlift","lowerStrength","gym",4,"5",120,"hinge","Heavy. Drive up fast.","strength"],
  ["backsq","Back squat","lowerStrength","gym",4,"5",120,"squat","Brace, sit deep, drive up.","strength"],
  ["goblet","Goblet squat","lowerStrength","db",3,"10",60,"squat","Sit deep between the knees.","size"],
@@ -114,6 +115,8 @@ const LIB = [
  ["swimmer","Prone swimmers","paddle","body",3,"12",45,null,"Lift chest, sweep arms like a stroke.","strength"],
  ["facepull","Band pull-aparts and face pulls","paddle","bands",3,"15",45,null,"Shoulder health for paddling.","size"],
  ["rowerg","Row intervals","paddle","cardio",1,"10 min",60,null,"30 s hard, 30 s easy.","strength"],
+ ["bander","Band external rotation","paddle","bands",3,"12/side",45,null,"Towel under the elbow, elbow at your side. Rotate out slow. Balances the paddling muscles.","strength"],
+ ["ytw","Prone Y-T-W raises","paddle","body",3,"6 each",45,null,"Face down, thumbs up. Lift arms into a Y, T then W. Back of the shoulders.","strength"],
  ["popup","Surf pop-ups","popup","body",3,"8",60,"popup","Snap to stance, chest up, no knees.","power"],
  ["popupburpee","Pop-up burpees","popup","body",3,"8",60,"popup","Land in your surf stance every rep.","power"],
  ["medslam","Med ball slams","rotation","medball",4,"6",60,null,"Reach tall, slam hard.","power"],
@@ -121,6 +124,7 @@ const LIB = [
  ["chop","Cable or band woodchops","rotation","bands",3,"10/side",45,null,"Rotate through the trunk. Top turns.","strength"],
  ["russian","Russian twists","rotation","body",3,"20",45,null,"Rotate shoulders, not just arms.","strength"],
  ["plank","Plank","core","body",3,"45 s",45,null,"Squeeze glutes, ribs down.","strength"],
+ ["sideplank","Side plank","core","body",3,"30 s/side",45,null,"Elbow under shoulder, hips high, body in one line. Trunk endurance for long paddles.","strength"],
  ["deadbug","Dead bugs","core","body",3,"10/side",45,null,"Low back stays flat.","strength"],
  ["kneeraise","Hanging knee raises","core","bar",3,"12",45,null,"Curl the hips up, no swinging.","strength"],
  ["copen","Copenhagen plank","core","body",3,"20 s/side",45,null,"Inner thigh strength for carves.","strength"],
@@ -130,10 +134,12 @@ const LIB = [
  ["ankle","Knee-to-wall ankle mobility","mobility","body",2,"10/side",30,null,"Drive the knee past the toes, heel down.","strength"],
  ["hipopen","90/90 hip switches","mobility","body",2,"8/side",30,null,"Open hips for low stances.","strength"],
  ["tspine","Thoracic rotations","mobility","body",2,"10/side",30,null,"Rotation for turns and paddling.","strength"],
+ ["textend","Upper-back extensions over a roller","mobility","body",2,"10",30,null,"Roller or rolled towel under the upper back, hands behind head. Arch over it. Better paddle posture.","strength"],
  ["circuit","Finisher: swings, burpees, mountain climbers","conditioning","body",1,"10 min",60,null,"40 s on, 20 s off.","power"],
  ["burpee","Burpees","conditioning","body",4,"10",45,null,"Chest to floor, jump at the top.","power"],
  ["climber","Mountain climbers","conditioning","body",3,"40 s",30,null,"Hips low, knees fast.","power"],
  ["bikeint","Bike or rower sprints","conditioning","cardio",1,"8 x 20 s",60,null,"All out 20 s, easy 40 s.","power"],
+ ["rsprint","Repeat sprints (paddle-style)","conditioning","cardio",1,"10 x 10 s",60,null,"10 s all out, start the next one every 40 s. Like sprinting for wave after wave. Ski erg is closest to paddling.","power"],
  ["sled","Sled push","conditioning","gym",4,"20 m",90,null,"Low angle, drive the legs.","power"],
  ["dbcomplex","Dumbbell complex","conditioning","db",3,"6 each",90,null,"Deadlift, row, clean, press, squat. No putting it down.","power"],
  ["skater","Skater hops","conditioning","body",3,"30 s",30,null,"Side to side, stick each one.","power"],
@@ -168,6 +174,7 @@ function buildPlan(p) {
   if (imp.has("Bottom turn")) boost.push("lowerStrength");
   if (goals.has("Longboard style") || imp.has("Longboard footwork and noseriding") || imp.has("Tube riding")) boost.push("balance");
   if (goals.has("Stay injury-free") || older) boost.push("mobility");
+  if (p.age === "60+") boost.push("balance"); // WHO: 65+ need balance + strength work 3+ days a week
   const wk = (p.weak || "").toLowerCase();
   if (/breath|cardio|fitness|puff|stamina|engine/.test(wk)) boost.unshift("conditioning");
   if (/upper|arm|chest|shoulder|push/.test(wk)) boost.unshift("upperPush", "upperPull");
@@ -215,7 +222,7 @@ const LIVE = { squat: "Squat", hinge: "Hinge / RDL", pushup: "Push-up", popup: "
 const EXLIVE = { goblet: "squat", backsq: "squat", bwsquat: "squat", bandsq: "squat", squat: "squat", boxjump: "jump", jumpsq: "jump", broad: "jump", bounds: "jump", skater: "jump",
   splitsq: "lunge", lunge: "lunge", rdl: "hinge", trapdl: "hinge", sldl: "hinge", kbswing: "swing", pushup: "pushup", expush: "pushup", dbpress: "press", incline: "press", bandpress: "press",
   pullup: "pull", pullup2: "pull", latpd: "pull", dbrow: "pull", row: "pull", bandrow: "pull", invrow: "pull", facepull: "pull", lateral: "raise", popup: "popup", popupburpee: "popup",
-  burpee: "burpee", climber: "climber", medslam: "slam", slam: "slam", rotthrow: "rotate", chop: "rotate", russian: "rotate", tspine: "rotate", hipopen: "hip9090", plank: "plank", copen: "plank",
+  burpee: "burpee", climber: "climber", medslam: "slam", slam: "slam", rotthrow: "rotate", chop: "rotate", russian: "rotate", tspine: "rotate", hipopen: "hip9090", plank: "plank", copen: "plank", sideplank: "plank", chairstand: "squat", rsprint: "t_sprint",
   deadbug: "deadbug", kneeraise: "kneeraise", slbalance: "balance", calf: "calf", paddlepull: "paddle", swimmer: "paddle", ankle: "ankle", crossstep: "t_steps",
   rowerg: "t_row", bikeint: "t_sprint", sled: "t_sled", circuit: "t_circuit", zone2: "t_zone2", dbcomplex: "t_complex" };
 const liveFor = (id, given) => EXLIVE[id] || given || null;
