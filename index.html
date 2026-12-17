@@ -143,10 +143,35 @@ header .coachchip b{font-size:15px}
 @media(max-width:420px){.phero{grid-template-columns:100px 1fr}.pbig{width:100px;height:100px}}
 #replay video,#replay canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .rctl{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:12px 16px;background:linear-gradient(#0000,#000c)}
+/* rest timer, breathing and targets */
+body.hasbar .wrap{padding-bottom:170px}
+#rbar{position:fixed;left:0;right:0;bottom:calc(49px + env(safe-area-inset-bottom));z-index:19;background:#0c1b2a;border-top:1px solid #1d3247;padding:10px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#rbar .rt{font:800 36px/1 "Barlow Condensed";font-variant-numeric:tabular-nums;min-width:2.8em}
+#rbar.live .rt{color:var(--coral)}
+#rbar .rl{flex:1;font-size:14px;color:var(--mute);min-width:110px}
+#rbar .rbg{font:800 22px "Barlow Condensed";color:var(--coral);flex-basis:100%;order:5;font-variant-numeric:tabular-nums}
+#rbar .rbg:empty{display:none}
+#rbar button{height:40px;border-radius:8px;border:0;padding:0 12px;font-weight:700;background:#1d3247;color:var(--ink)}
+#rbar #rgo{background:var(--coral);color:#fff}
+#rtrack{position:absolute;left:0;top:0;height:3px;background:var(--coral);transition:width 1s linear}
+.breathcue{font-size:14px;color:var(--mute);margin-top:6px}.breathcue b{color:var(--ink)}
+.lasttime{font-size:14px;color:var(--mute);margin-top:6px}.lasttime b{color:var(--ink)}
+.goal{background:rgba(255,106,61,.12);border-left:4px solid var(--coral);border-radius:0 10px 10px 0;padding:8px 12px;margin-top:8px;font-size:14px}
+.goal b{display:block;font:800 22px "Barlow Condensed";color:var(--ink)}
+#breath{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto}
+#breath .bin{max-width:720px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+#breath .bh[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bstage{height:280px;display:grid;place-items:center}
+.bcirc{width:240px;height:240px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#2a7a92,#0f3b4a);transform:scale(.5);transition:transform 4s ease-in-out}
+.bphase{text-align:center;font:800 36px/1.2 "Barlow Condensed"}.bphase.script{font:600 22px/1.35 Barlow}
+.bcount{text-align:center;font:800 28px "Barlow Condensed";color:var(--mute);font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){.bcirc,#rtrack{transition:none}}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
+<div id="rbar" hidden><div id="rtrack" style="width:0"></div><div class="rt" id="rt">1:00</div><div class="rl" id="rl">Tick a set to start your rest</div><button id="rm15">−15s</button><button id="rp15">+15s</button><button id="rgo">Start</button><div class="rbg" id="rbg" aria-live="polite"></div></div>
+<div id="breath" hidden><div class="bin" role="dialog" aria-labelledby="bname"><header><h1 id="bname">Breathwork</h1><button class="btn ghost" id="bclose">Close</button></header><div id="blist"></div><div id="bplay" hidden><div class="bstage"><div class="bcirc" id="bcirc"></div></div><div class="bphase" id="bphase">Ready</div><div class="bcount" id="bcount"></div><div class="muted" id="bround" style="text-align:center"></div><div class="row" style="justify-content:center"><button class="btn ghost" id="bback">Stop</button></div></div></div></div>
 <nav class="tabs" id="tabs">
   <button data-tab="today" aria-current="true">Today</button>
   <button data-tab="coach">Live coach</button>
@@ -181,6 +206,6 @@ header .coachchip b{font-size:15px}
   </div>
 </div>
 
-<script type="module" src="app.js?v=34"></script>
+<script type="module" src="app.js?v=35"></script>
 </body>
 </html>

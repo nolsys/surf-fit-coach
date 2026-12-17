@@ -227,22 +227,207 @@ const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")
 const LOG = store.get("sfc-log", {});
 const HIST = store.get("sfc-form", []);
 
+/* ---------------- Gym extras: last time, next targets, breathing cues (from Holiday surf gym) ---------------- */
+const LIBBY = Object.fromEntries(LIB.map(x => [x[0], x]));
+const kindOf = id => LIBBY[id]?.[9] || "strength";
+// Reps like "8", "6-8" or "8/side". Timed or distance work ("60 s", "10 min", "20 m") gets no rep target.
+function repRange(reps) {
+  const s = String(reps); if (/\d\s*(s|min|m)\b|\bx\b/i.test(s)) return null;
+  const m = s.match(/(\d+)(?:\s*[-–]\s*(\d+))?/); if (!m) return null;
+  const lo = +m[1]; return { lo, hi: m[2] ? +m[2] : lo };
+}
+const r25 = x => Math.round(x / 2.5) * 2.5;
+// The most recent earlier day with ticked sets for this exercise.
+function lastFor(id, before) {
+  let best = null;
+  for (const k in LOG) {
+    const d = k.slice(0, 10); if (k.slice(11) !== id || d >= before) continue;
+    const sets = (LOG[k].s || []).filter(s => s && s.d);
+    if (sets.length && (!best || d > best.date)) best = { date: d, sets };
+  }
+  return best;
+}
+// Today's weight and reps, from last time and the goal of the lift.
+function targetFor(e, last) {
+  const [id, , sets, reps] = e, R = repRange(reps); if (!last || !R) return null;
+  const done = last.sets, kind = kindOf(id);
+  const ws = done.map(s => parseFloat(s.w)).filter(x => x > 0), w = ws.length ? Math.max(...ws) : 0;
+  const top = done.filter(s => !w || parseFloat(s.w) === w), minR = Math.min(...top.map(s => parseInt(s.r, 10) || 0));
+  const allReps = done.length >= sets && minR >= R.hi;
+  let inc = /^lower/.test(LIBBY[id]?.[2] || "") ? 5 : 2.5; if (kind === "power") inc /= 2;
+  if (!w) return allReps ? { r: R.hi + 1, why: "You hit every rep. Try one more, or hold a weight." } : { r: Math.min(R.hi, minR + 1), why: "Aim for one more rep than last time." };
+  if (kind === "size") return allReps ? { w: r25(w + inc), r: R.lo, why: `You hit ${R.hi} on every set, so up ${inc} kg and back to ${R.lo} reps.` } : { w, r: Math.min(R.hi, minR + 1), why: `Same weight, beat last time by a rep. Add weight once every set hits ${R.hi}.` };
+  if (kind === "power") return allReps ? { w: r25(w + inc), r: R.lo, why: `Up ${inc} kg, but only if every rep stays fast. Slow reps mean go back down.` } : { w, r: R.hi, why: "Same weight until every rep is fast and complete." };
+  return allReps ? { w: r25(w + inc), r: R.lo, why: `Every set done, so up ${inc} kg.` } : { w, r: R.hi, why: "Same weight, finish every rep before adding more." };
+}
+function breathFor(id) {
+  const cat = LIBBY[id]?.[2] || "", kind = kindOf(id);
+  if (["trapdl", "backsq", "rdl", "sldl", "goblet", "splitsq", "bwsquat", "bandsq"].includes(id)) return "Big breath into your belly, brace like you're about to be hit, hold it through the hard part, breathe out at the top.";
+  if (cat === "rotation") return "Breathe in as you load up, breathe out hard through the turn.";
+  if (kind === "power" || cat === "popup") return "Quick breath in and brace, then a short, sharp breath out as you explode. Reset before each rep.";
+  if (cat === "upperPull" || cat === "paddle") return "Breathe out as you pull, in as you lower.";
+  if (cat === "core" || cat === "balance" || cat === "mobility") return "Slow, steady breaths through your nose. Never hold your breath in a hold.";
+  if (cat === "conditioning") return "Breathe out hard on the effort. On the easy parts, long breaths out to bring your heart rate down.";
+  return "Breathe in on the way down, out as you push.";
+}
+
+/* ---------------- Rest timer with spoken countdown and breathing between sets ---------------- */
+let rLeft = 60, rTotal = 60, rIv = null, rNext = "Next set.", gT = [], bpi = 0, acx = null;
+const fmt = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+const BPAT = [
+  { intro: "Recovery sighs. Two sniffs in, then a long breath out.", steps: [["Sniff in", "In", 1], ["Sniff in again", "Again", 1], ["Breathe out", "Out", 6]] },
+  { intro: "Slow breathing. In through your nose for four, out through your mouth for six.", steps: [["Breathe in", "In", 4], ["Breathe out", "Out", 6]] },
+  { intro: "Box breathing. In for three, hold for three, out for three, hold for three.", steps: [["Breathe in", "In", 3], ["Hold", "Hold", 3], ["Breathe out", "Out", 3], ["Hold", "Hold", 3]] },
+  { intro: "Belly breathing. Fill your belly for three, then out slowly through pursed lips for six.", steps: [["Belly in", "In", 3], ["Out through your lips", "Out", 6]] },
+  { intro: "Even breathing. In for five, out for five.", steps: [["Breathe in", "In", 5], ["Breathe out", "Out", 5]] }
+];
+function drawRest() {
+  const bar = $("rbar"); if (!bar) return;
+  $("rt").textContent = fmt(Math.max(0, rLeft)); $("rtrack").style.width = (rIv ? (1 - rLeft / rTotal) * 100 : 0) + "%";
+  bar.classList.toggle("live", !!rIv); $("rgo").textContent = rIv ? "Skip" : "Start";
+}
+function beep() { try { acx = acx || new AudioContext(); [0, .25, .5].forEach(t => { const o = acx.createOscillator(), g = acx.createGain(); o.frequency.value = 880; g.gain.value = .15; o.connect(g).connect(acx.destination); o.start(acx.currentTime + t); o.stop(acx.currentTime + t + .15); }); } catch {} }
+function stopGuide() { gT.forEach(clearTimeout); gT = []; const g = $("rbg"); if (g) g.textContent = ""; }
+function guideBreath(sec, pat, start) {
+  stopGuide(); const at = (ms, fn) => gT.push(setTimeout(fn, ms)), show = s => { $("rbg").textContent = s; };
+  const len = pat.steps.reduce((a, s) => a + s[2], 0); let t = start;
+  const cycles = Math.max(0, Math.min(6, Math.floor((sec * 1000 - 15000 - start) / 1000 / len)));
+  for (let c = 0; c < cycles; c++) { const v = c < 3;
+    for (const [lbl, word, n] of pat.steps) { const t0 = t;
+      at(t0, () => { show(n > 1 ? lbl + "… 1" : lbl); if (v) say(word, true); });
+      for (let k = 2; k <= n; k++) at(t0 + (k - 1) * 1000, () => { show(lbl + "… " + k); if (v && n > 2) say(String(k), true); });
+      t += n * 1000; } }
+  at(t, () => show(cycles ? "Breathe normally" : ""));
+}
+function stopRest(msg) { stopGuide(); clearInterval(rIv); rIv = null; if (msg) $("rl").textContent = msg; drawRest(); }
+function startRest(sec, label, nx) {
+  try { acx = acx || new AudioContext(); acx.resume(); } catch {}
+  if (nx) rNext = nx; rTotal = rLeft = sec; let s10 = sec <= 12; $("rl").textContent = "Resting · " + label; clearInterval(rIv);
+  const end = Date.now() + sec * 1000;
+  rIv = setInterval(() => { rLeft = Math.round((end - Date.now()) / 1000);
+    if (!s10 && rLeft <= 10) { s10 = true; say("Ten seconds.", true); }
+    if (rLeft <= 0) { beep(); say("Go. " + rNext, true); stopRest("Go. " + rNext); } else drawRest(); }, 250);
+  drawRest();
+}
+// Called when a set is ticked done on the Today tab.
+function restAfterSet(exId, i) {
+  const p = PLAN[dayIdx], xi = p.ex.findIndex(x => x[0] === exId), e = p.ex[xi]; if (!e) return;
+  const [, name, sets, , rest] = e; if (!rest) return;
+  const nx = i + 1 < sets ? `${name}, set ${i + 2}.` : p.ex[xi + 1] ? `Next exercise, ${p.ex[xi + 1][1]}.` : "That was your last set. Great session.";
+  const pat = BPAT[bpi++ % BPAT.length];
+  startRest(rest, `${name} · set ${i + 1} done`, nx);
+  guideBreath(rest, pat, 9000); // after the mentor's set-done line, explain the breathing, then guide it
+  gT.push(setTimeout(() => say(`Rest ${rest} seconds. ${pat.intro}`, true), 3200));
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#rbar button"); if (!b) return;
+  if (b.id === "rgo") { if (rIv) stopRest("Rest skipped"); else startRest(rLeft > 0 ? rLeft : 60, "timer", "Next set."); }
+  if (b.id === "rp15") { if (rIv) { const l = rLeft + 15; stopGuide(); startRest(l, $("rl").textContent.replace("Resting · ", "")); } else { rLeft += 15; drawRest(); } }
+  if (b.id === "rm15") { if (rIv) { const l = Math.max(5, rLeft - 15); stopGuide(); startRest(l, $("rl").textContent.replace("Resting · ", "")); } else { rLeft = Math.max(5, rLeft - 15); drawRest(); } }
+});
+
+/* ---------------- Breathwork: guided breathing, visualisations and a land-only breath-hold table ---------------- */
+const BREATH = [
+  { name: "Box breathing", time: "3 min", use: "Calm and focus before a heat, a big set or a big swell.", phases: [["In", 4], ["Hold", 4], ["Out", 4], ["Hold", 4]], rounds: 11 },
+  { name: "Recovery sighs", time: "1 min", use: "Between sets or after a long paddle. Two breaths in through the nose, one long breath out brings your heart rate down fast.", phases: [["In", 2], ["Top up", 1], ["Long out", 6]], rounds: 6 },
+  { name: "Cool-down breathing", time: "4 min", use: "After training to switch off and start recovering. Longer out-breaths calm you down.", phases: [["In", 4], ["Out", 6]], rounds: 24 },
+  { name: "Visualisation: calm in a hold-down", time: "3 min", use: "Rehearse staying loose and calm through a two-wave hold-down, so your body knows what to do when it happens for real.", script: [
+    ["Sit or lie down somewhere comfortable. Close your eyes.", 8], ["Breathe in slowly through your nose, and out long through your mouth.", 10], ["Again. In, and a long, slow out. Let your shoulders drop.", 12],
+    ["Picture yourself sitting out the back. The water is cool and the sun is on your back.", 12], ["A set stands up on the horizon. You turn, paddle, and you are in.", 10], ["The lip pitches. You take one calm, full breath and go under.", 10],
+    ["The wave grabs you. You let it. Arms loose, body soft, like a rag doll.", 12], ["Your mind is calm. You have far more air than you think.", 12], ["Count slowly in your head. One. Two. Three. Relaxed muscles use less oxygen.", 12],
+    ["The turbulence fades. You open your eyes, find the light, and swim up calmly.", 12], ["You surface. A breath in, a breath out. Look for the next wave.", 10], ["Here comes the second wave. One calm breath, duck under, stay loose.", 12],
+    ["You are through. Back on your board, paddling, in control.", 10], ["Remember this feeling. Calm, loose, patient. That is how you handle every hold-down.", 10], ["One more deep breath in, and out. Open your eyes when you are ready.", 10]] },
+  { name: "Visualisation: the perfect wave", time: "3 min", use: "Rehearse a whole wave from picking it to kicking out: paddle, pop-up, bottom turn, top turn, link it up.", script: [
+    ["Get comfortable and close your eyes. Breathe in through your nose, long breath out.", 10], ["You are out the back at your favourite break. Feel the board under you and the water on your hands.", 12],
+    ["Watch the horizon. A set is coming. Pick the second wave, the one with the best shape.", 12], ["Turn and line up. Three strong, deep paddles. Feel the wave lift the tail.", 10],
+    ["Chest up, hands under your chest. Pop. Your feet land in one move, front foot between your hands.", 12], ["You are low, knees bent, eyes down the line. The face opens up in front of you.", 12],
+    ["Drop down, compress, and lean into a strong bottom turn. Eyes on the lip.", 12], ["Drive up the face. Turn your head and shoulders, and the board follows. Spray off the top.", 12],
+    ["Back down, set your rail, and link the next turn. Smooth, fast, in control.", 12], ["Feel the speed, the sound, the spray. You are surfing exactly how you want to.", 12],
+    ["Kick out and paddle back out smiling. You have done this a hundred times in your head.", 10], ["Breathe in, and out. Open your eyes when you are ready, and take that feeling into the water.", 10]] },
+  { name: "Visualisation: pre-heat nerves", time: "3 min", use: "Turn nerves into focus before a heat: your plan, patience, and resetting after a bad wave.", script: [
+    ["Sit somewhere quiet. Close your eyes. Breathe in for four, out for six.", 12], ["Again. In for four, out for six. Nerves are just energy getting you ready.", 12],
+    ["Picture the beach before your heat. Rash vest on, board waxed, leash checked.", 10], ["Watch the lineup. Notice where the sets are breaking and where the channel is.", 12],
+    ["See yourself paddling out through the channel, calm and strong, saving energy.", 12], ["The horn goes. You sit in your spot and breathe. You do not chase. You wait.", 12],
+    ["A good set comes. You get priority and pick a wave with a clean, open face.", 12], ["You surf it exactly to your plan. A strong first turn, then commit to every section.", 12],
+    ["Your first score is on the board. Now you only need one more good wave.", 10], ["If a wave goes wrong, let it go. Paddle back, breathe, and reset. Next wave.", 12],
+    ["Five minutes left. You stay patient, find the set wave, and finish strong.", 10], ["The final horn. Whatever the result, you surfed your plan. Breathe in, and out.", 10], ["Open your eyes when you are ready. You are prepared.", 8]] },
+  { name: "Visualisation: big-wave paddle-out", time: "3 min", use: "Rehearse reading big surf, timing the lulls, using the channel and staying calm if a set catches you.", script: [
+    ["Close your eyes. Breathe in slowly, and let a long breath out.", 10], ["Picture yourself on the beach. The surf is bigger than usual. Sit and watch for at least ten minutes.", 12],
+    ["Count the waves in each set. Time the lulls. Find the channel and the rip that runs out.", 12], ["Plan your way back in too, in case your leash breaks. Now you are ready.", 10],
+    ["Walk to the water. You wait for the set to finish. The lull starts. You go.", 10], ["Paddle with long, strong strokes into the channel. Calm, not rushed.", 12],
+    ["A set appears. You stay in the channel, or paddle wide toward the shoulder.", 12], ["If one catches you, take a calm breath early, push the board aside, and dive deep under the white water.", 12],
+    ["Stay loose underneath. Come up, grab your board, and keep paddling. You are fine.", 12], ["You make it out the back. Sit wide of the peak and watch a few sets first.", 12],
+    ["Your breath is slow, your mind is clear. You pick your wave when you are ready, not before.", 12], ["Breathe in, and out. Open your eyes, calm and ready.", 8]] },
+  { name: "Visualisation: crowded lineup", time: "3 min", use: "Strategy and state of mind for a packed break: read it first, respect the lineup, find the waves others miss, stay patient.", script: [
+    ["Close your eyes. Breathe in through your nose, and let a long breath out.", 10], ["You pull up and the lineup is packed. Notice any frustration, then let it go. It is the same ocean.", 12],
+    ["Before you paddle out, watch for ten minutes. Who are the locals? Where do the sets break? Is there a second peak nobody is surfing?", 14], ["Paddle out wide, through the channel, not through the middle of the pack.", 10],
+    ["Sit off to the side at first. Say g'day, smile, and wait your turn. Respect earns you waves.", 12], ["Know the rule. The surfer closest to the peak has the wave. Never drop in, and never snake around people.", 12],
+    ["Look for the waves others miss. The wide ones, the inside reforms, the ones between sets.", 12], ["Be ready early. Get in position before the wave arrives, then paddle hard and fully committed.", 12],
+    ["When you go, go. A clear, committed paddle tells everyone that wave is yours.", 10], ["When you get a wave, make it count. Then paddle back out wide and wait your turn again.", 12],
+    ["If you miss one or get burned, breathe it out. Stay patient. Frustration costs you waves.", 12], ["Picture yourself relaxed, friendly and switched on, picking off good waves all session.", 10],
+    ["Breathe in, and out. Open your eyes, and take that calm into the lineup.", 8]] },
+  { name: "Breath-hold table", time: "about 18 min", use: "Builds comfort holding your breath for hold-downs. Same hold each round, shorter rest each time.", table: true }
+];
+let bTimer = 0, bTick = 0, bHold = 60;
+function drawBreathList() {
+  $("blist").innerHTML = BREATH.map((x, i) => `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>${esc(x.name)}</h3><span class="tag">${esc(x.time)}</span></div><div class="muted">${esc(x.use)}</div>${x.table ? `<div class="issue"><b>On land only, sitting or lying down.</b>Never practise breath-holds in or near water, including the bath or a pool: you can black out without warning. Don't over-breathe before a hold. Stop if you feel dizzy or tingly.</div><div class="muted">Hold time: pick about half your comfortable max.</div><div class="row">${[30, 45, 60, 75, 90].map(s => `<button class="btn ghost bh" data-h="${s}" aria-pressed="${s === bHold}">${s}s</button>`).join("")}</div>` : ""}<div class="row"><button class="btn coral bgo" data-i="${i}">Start</button></div></div>`).join("");
+}
+function openBreath() { stopRest(); bStop(); drawBreathList(); $("blist").hidden = false; $("bplay").hidden = true; $("bname").textContent = "Breathwork"; $("breath").hidden = false; document.body.style.overflow = "hidden"; }
+function closeBreath() { bStop(); $("breath").hidden = true; document.body.style.overflow = ""; }
+function bSteps(x) {
+  if (x.script) return x.script.map(([t, sec], i) => ({ l: t, sec, sc: i % 2 ? .62 : .8, say: t, rd: i + 1 }));
+  const s = [];
+  if (x.table) { for (let i = 0; i < 8; i++) { s.push({ l: "Breathe normally", sec: 120 - 15 * i, sc: .6, say: "Breathe normally and relax.", rd: i + 1 }); s.push({ l: "Hold", sec: bHold, sc: 1, say: "Last breath in. Hold.", rd: i + 1 }); } return s; }
+  for (let r = 0; r < x.rounds; r++) x.phases.forEach(([l, sec], j) => { const prev = j ? x.phases[j - 1][0] : ""; const sc = /In|Top/.test(l) ? 1 : /out|Out/.test(l) ? .45 : (/Out/.test(prev) ? .45 : 1); s.push({ l, sec, sc, say: l, rd: r + 1 }); });
+  return s;
+}
+function bRun(x) {
+  bStop(); const st = bSteps(x), c = $("bcirc"); let i = 0;
+  $("blist").hidden = true; $("bplay").hidden = false; $("bname").textContent = x.name;
+  const total = x.table ? 8 : x.script ? x.script.length : x.rounds;
+  $("bphase").classList.toggle("script", !!x.script);
+  const next = () => {
+    const p = st[i++];
+    if (!p) { $("bphase").textContent = "Done"; $("bcount").textContent = ""; $("bround").textContent = "Nice work."; c.style.transitionDuration = "1.5s"; c.style.transform = "scale(.5)"; say("Done. Nice work.", true); return; }
+    $("bphase").textContent = p.l; c.style.transitionDuration = p.sec + "s"; c.style.transform = `scale(${p.sc})`; say(p.say, true);
+    $("bround").textContent = x.script ? `Part ${p.rd} of ${total}` : `Round ${p.rd} of ${total}`;
+    let left = p.sec; $("bcount").textContent = fmt(left); clearInterval(bTick);
+    bTick = setInterval(() => { left--; $("bcount").textContent = fmt(Math.max(0, left)); if (x.table && p.l === "Hold" && left === 10) say("Ten seconds.", true); }, 1000);
+    bTimer = setTimeout(next, p.sec * 1000);
+  };
+  next();
+}
+function bStop() { clearTimeout(bTimer); clearInterval(bTick); try { speechSynthesis.cancel(); } catch {} }
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "breathbtn") { openBreath(); return; }
+  if (!b.closest("#breath")) return;
+  if (b.classList.contains("bgo")) bRun(BREATH[+b.dataset.i]);
+  else if (b.classList.contains("bh")) { bHold = +b.dataset.h; drawBreathList(); }
+  else if (b.id === "bback") { bStop(); openBreath(); }
+  else if (b.id === "bclose") closeBreath();
+});
+
 function renderToday() {
   const p = PLAN[dayIdx], date = ymd(now);
   let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${esc(C().name)}</b></span></button></header>
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
-  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
-  if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p></div>`;
+  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${!p.rest ? `<button class="btn ghost" id="breathbtn" style="margin-top:12px;display:block">🌬 Breathwork</button>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
+  if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p><div class="row"><button class="btn ghost" id="breathbtn">🌬 Breathwork session</button></div></div>`;
   for (const e of p.ex) {
     const [id, name, sets, reps, rest, live, cue] = e, k = `${date}_${id}`, r = LOG[k] || { s: [] };
+    const last = lastFor(id, date), tg = targetFor(e, last);
     let rows = "";
     for (let i = 0; i < sets; i++) {
-      const v = r.s[i] || {};
-      rows += `<div class="big">${i + 1}</div><input inputmode="decimal" placeholder="kg" data-k="${k}" data-i="${i}" data-f="w" value="${esc(v.w)}"><input inputmode="numeric" placeholder="${esc(reps)}" data-k="${k}" data-i="${i}" data-f="r" value="${esc(v.r)}"><button class="tick" data-k="${k}" data-i="${i}" aria-pressed="${!!v.d}">✓</button>`;
+      const v = r.s[i] || {}, pw = tg?.w ? String(tg.w) : "kg", pr = tg ? String(tg.r) : reps;
+      rows += `<div class="big">${i + 1}</div><input inputmode="decimal" placeholder="${esc(pw)}" id="w-${k}-${i}" data-k="${k}" data-i="${i}" data-f="w" value="${esc(v.w)}" aria-label="Set ${i + 1} weight"><input inputmode="numeric" placeholder="${esc(pr)}" id="r-${k}-${i}" data-k="${k}" data-i="${i}" data-f="r" value="${esc(v.r)}" aria-label="Set ${i + 1} reps"><button class="tick" data-k="${k}" data-i="${i}" data-ex="${esc(id)}" aria-pressed="${!!v.d}" aria-label="Set ${i + 1} done">✓</button>`;
     }
+    const lastTxt = last ? `Last time (${esc(last.date.slice(5))}): <b>${last.sets.map(s => `${esc(s.w || "BW")}×${esc(s.r || "?")}`).join(", ")}</b>` : "";
     h += `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>${esc(name)}</h3><span class="tag">${sets} × ${esc(reps)}</span></div>
       <div class="muted">${esc(cue)} Rest ${rest}s.</div>
       <div class="row">${liveFor(id, live) ? `<button class="btn coral" data-live="${liveFor(id, live)}">🎥 Coach me live</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(liveFor(id, live) || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">▶ Watch ${esc(C().name.split(" ").pop())}</button>` : `<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a>`}</div>
+      <div class="breathcue">🌬 <b>Breathing:</b> ${esc(breathFor(id))}</div>
+      ${lastTxt ? `<div class="lasttime">${lastTxt}</div>` : ""}${tg ? `<div class="goal"><b>Today: ${tg.w ? esc(tg.w) + " kg × " : ""}${esc(tg.r)}</b>${esc(tg.why)}</div>` : ""}
       <div class="sets">${rows}</div></div>`;
   }
   return h;
@@ -275,6 +460,7 @@ function fillVoices() {
 }
 function render() {
   $("app").innerHTML = tab === "today" ? renderToday() : tab === "coach" ? renderCoachTab() : renderProgress();
+  $("rbar").hidden = tab !== "today"; document.body.classList.toggle("hasbar", tab === "today"); drawRest();
   if (tab === "coach") fillVoices();
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab));
 }
@@ -288,10 +474,16 @@ document.addEventListener("click", e => {
   if (b.dataset.tab) { tab = b.dataset.tab; render(); scrollTo(0, 0); return; }
   if (b.dataset.day) { dayIdx = +b.dataset.day; render(); return; }
   if (b.dataset.demo) { openDemo(b.dataset.demo, b.dataset.name, b.dataset.cue, b.dataset.dlive); return; }
-  if (b.dataset.live) { closeDemo(); openCoach(b.dataset.live); return; }
+  if (b.dataset.live) { closeDemo(); stopRest(); openCoach(b.dataset.live); return; }
   if (b.classList.contains("tick")) {
-    const r = LOG[b.dataset.k] ||= { s: [] }, v = r.s[b.dataset.i] ||= {}; v.d = !v.d; store.set("sfc-log", LOG);
-    b.setAttribute("aria-pressed", v.d); if (v.d) sayK(["setDone" + (+b.dataset.i + 1)], line(C(), "setDone", { n: +b.dataset.i + 1 }));
+    const r = LOG[b.dataset.k] ||= { s: [] }, v = r.s[b.dataset.i] ||= {}; v.d = !v.d;
+    if (v.d) { // an empty box takes today's target, so the log matches what was lifted
+      const pw = $(`w-${b.dataset.k}-${b.dataset.i}`)?.placeholder, pr = $(`r-${b.dataset.k}-${b.dataset.i}`)?.placeholder;
+      if (!v.w && pw && /^[\d.]+$/.test(pw)) v.w = pw; if (!v.r && pr && /^\d+$/.test(pr)) v.r = pr;
+    }
+    store.set("sfc-log", LOG);
+    if (v.d) { sayK(["setDone" + (+b.dataset.i + 1)], line(C(), "setDone", { n: +b.dataset.i + 1 })); if (b.dataset.ex) restAfterSet(b.dataset.ex, +b.dataset.i); }
+    render(); return;
   }
 });
 
