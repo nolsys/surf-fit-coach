@@ -250,10 +250,11 @@ function lastFor(id, before) {
 // Today's weight and reps, from last time and the goal of the lift.
 function targetFor(e, last) {
   const [id, , sets, reps] = e, R = repRange(reps); if (!last || !R) return null;
-  const done = last.sets, kind = kindOf(id);
+  const done = last.sets, kind = kindOf(id), cw = cycleWeek();
   const ws = done.map(s => parseFloat(s.w)).filter(x => x > 0), w = ws.length ? Math.max(...ws) : 0;
   const top = done.filter(s => !w || parseFloat(s.w) === w), minR = Math.min(...top.map(s => parseInt(s.r, 10) || 0));
-  const allReps = done.length >= sets && minR >= R.hi;
+  const allReps = done.length >= Math.min(sets, setsFor(e)) && minR >= R.hi;
+  if (cw === 4) return w ? { w: r25(w * 0.9), r: R.lo, why: "Easy week: about 90% of last time, crisp and fast." } : { r: R.lo, why: "Easy week: fewer sets, keep it crisp." };
   let inc = /^lower/.test(LIBBY[id]?.[2] || "") ? 5 : 2.5; if (kind === "power") inc /= 2;
   if (!w) return allReps ? { r: R.hi + 1, why: "You hit every rep. Try one more, or hold a weight." } : { r: Math.min(R.hi, minR + 1), why: "Aim for one more rep than last time." };
   if (kind === "size") return allReps ? { w: r25(w + inc), r: R.lo, why: `You hit ${R.hi} on every set, so up ${inc} kg and back to ${R.lo} reps.` } : { w, r: Math.min(R.hi, minR + 1), why: `Same weight, beat last time by a rep. Add weight once every set hits ${R.hi}.` };
@@ -269,6 +270,61 @@ function breathFor(id) {
   if (cat === "core" || cat === "balance" || cat === "mobility") return "Slow, steady breaths through your nose. Never hold your breath in a hold.";
   if (cat === "conditioning") return "Breathe out hard on the effort. On the easy parts, long breaths out to bring your heart rate down.";
   return "Breathe in on the way down, out as you push.";
+}
+
+/* ---------------- 4-week cycle: Learn, Build, Peak, Easy ---------------- */
+const CYCLE = [["Learn", "Moderate weights, crisp jumps", .6], ["Build", "Add weight or a rep", .75], ["Peak", "Heaviest, one more set on big lifts", 1], ["Easy", "Half the sets, lighter", .4]];
+const mondayOf = d => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
+function cycleWeek() {
+  if (!profile) return 1;
+  if (!profile.cycleStart) { profile.cycleStart = ymd(mondayOf(now)); store.set("sfc-profile", profile); }
+  const wks = Math.floor((mondayOf(now) - mondayOf(new Date(profile.cycleStart + "T12:00:00"))) / 6048e5);
+  return ((wks % 4) + 4) % 4 + 1;
+}
+// Pick this week's place in the cycle by moving the cycle's start date.
+function setCycleWeek(w) { const d = mondayOf(now); d.setDate(d.getDate() - (w - 1) * 7); profile = { ...profile, cycleStart: ymd(d) }; store.set("sfc-profile", profile); }
+function setsFor(e) { const s = e[2], w = cycleWeek(); if (w === 4) return Math.max(1, Math.ceil(s / 2)); if (w === 3 && kindOf(e[0]) !== "size" && repRange(e[3])) return s + 1; return s; }
+function cycleBar() {
+  const w = cycleWeek();
+  return `<div class="cycle">${CYCLE.map((c, i) => `<button class="cyc" data-cyc="${i + 1}" aria-pressed="${i + 1 === w}"><b>Wk ${i + 1} · ${c[0]}</b>${esc(c[1])}<i style="width:${c[2] * 100}%"></i></button>`).join("")}</div>`;
+}
+
+/* ---------------- Warm-ups, ticked off move by move ---------------- */
+const WARM_LOWER = [["Easy bike or skipping", "3 min"], ["Leg swings, front and side", "10/side"], ["Hip openers (90/90 switches)", "8/side"], ["Glute bridges", "12"], ["Bodyweight squats", "10"], ["Walking lunges with a twist", "6/side"], ["Pogo hops", "2 x 10"], ["Practice jumps at half effort", "3"]];
+const WARM_UPPER = [["Row or skipping", "3 min"], ["Arm circles, forward and back", "10 each"], ["Band pull-aparts", "15"], ["Band shoulder dislocates", "10"], ["Cat-cow", "8"], ["Scap push-ups", "10"], ["Easy push-ups", "8"], ["Light med ball throws", "5"]];
+const WARMD = store.get("sfc-warm", {});
+const warmFor = p => /upper/i.test(p.name) ? WARM_UPPER : WARM_LOWER;
+function warmCard(p) {
+  const wu = warmFor(p), key = ymd(now) + "_" + p.d, done = new Set(WARMD[key] || []);
+  return `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>Warm-up</h3><span class="tag">${done.size}/${wu.length} · about 8 min</span></div><div class="muted">Move easy, then build speed. Tap each one as you go.</div><div class="wl">${wu.map((w, j) => `<button class="wi" data-warm="${esc(key)}" data-j="${j}" aria-pressed="${done.has(j)}"><span>${esc(w[0])}</span><b>${esc(w[1])}</b></button>`).join("")}</div></div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.warm) { const k = b.dataset.warm, j = +b.dataset.j, s = new Set(WARMD[k] || []); s.has(j) ? s.delete(j) : s.add(j);
+    for (const old of Object.keys(WARMD)) if (old.slice(0, 10) < ymd(now)) delete WARMD[old]; WARMD[k] = [...s]; store.set("sfc-warm", WARMD); render(); }
+  if (b.dataset.cyc) { setCycleWeek(+b.dataset.cyc); render(); }
+});
+
+/* ---------------- Progress: weight and rep trends from the log ---------------- */
+function liftTrends() {
+  const by = {};
+  for (const k in LOG) {
+    const d = k.slice(0, 10), id = k.slice(11), sets = (LOG[k].s || []).filter(s => s && s.d); if (!sets.length) continue;
+    const w = Math.max(0, ...sets.map(s => parseFloat(s.w) || 0)), r = Math.max(0, ...sets.map(s => parseInt(s.r, 10) || 0));
+    (by[id] ||= []).push({ d, w, r });
+  }
+  return Object.entries(by).filter(([, v]) => v.length >= 2).map(([id, v]) => { v.sort((a, b) => a.d < b.d ? -1 : 1); const kg = v.some(x => x.w > 0); return { id, name: LIBBY[id]?.[1] || id, kg, pts: v.slice(-10).map(x => kg ? x.w : x.r) }; })
+    .sort((a, b) => (b.pts.at(-1) - b.pts[0]) / (b.pts[0] || 1) - (a.pts.at(-1) - a.pts[0]) / (a.pts[0] || 1));
+}
+function spark(pts) {
+  const W = 120, H = 32, lo = Math.min(...pts), hi = Math.max(...pts), sp = hi - lo || 1;
+  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * (W - 4) + 2, H - 3 - ((v - lo) / sp) * (H - 6)]);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><polyline fill="none" stroke="var(--coral)" stroke-width="2" points="${xy.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ")}"/><circle cx="${xy.at(-1)[0].toFixed(1)}" cy="${xy.at(-1)[1].toFixed(1)}" r="3" fill="var(--coral)"/></svg>`;
+}
+function trendsCard() {
+  const t = liftTrends();
+  if (!t.length) return `<div class="card"><h3>Strength trends</h3><p class="muted">Log the same exercise on two different days and your weights or reps show here.</p></div>`;
+  return `<div class="card"><h3>Strength trends</h3>${t.slice(0, 12).map(x => `<div class="trend"><span>${esc(x.name)}<br><b>${x.pts[0]} → ${x.pts.at(-1)} ${x.kg ? "kg" : "reps"}</b></span>${spark(x.pts)}</div>`).join("")}</div>`;
 }
 
 /* ---------------- Rest timer with spoken countdown and breathing between sets ---------------- */
@@ -312,7 +368,7 @@ function startRest(sec, label, nx) {
 // Called when a set is ticked done on the Today tab.
 function restAfterSet(exId, i) {
   const p = PLAN[dayIdx], xi = p.ex.findIndex(x => x[0] === exId), e = p.ex[xi]; if (!e) return;
-  const [, name, sets, , rest] = e; if (!rest) return;
+  const [, name, , , rest] = e, sets = setsFor(e); if (!rest) return;
   const nx = i + 1 < sets ? `${name}, set ${i + 2}.` : p.ex[xi + 1] ? `Next exercise, ${p.ex[xi + 1][1]}.` : "That was your last set. Great session.";
   const pat = BPAT[bpi++ % BPAT.length];
   startRest(rest, `${name} · set ${i + 1} done`, nx);
@@ -412,10 +468,12 @@ function renderToday() {
   const p = PLAN[dayIdx], date = ymd(now);
   let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${esc(C().name)}</b></span></button></header>
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
-  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${!p.rest ? `<button class="btn ghost" id="breathbtn" style="margin-top:12px;display:block">🌬 Breathwork</button>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
+  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">Week ${cycleWeek()} ${CYCLE[cycleWeek() - 1][0]} · ${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${!p.rest ? `<button class="btn ghost" id="breathbtn" style="margin-top:12px;display:block">🌬 Breathwork</button>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
+  if (profile) h += cycleBar();
+  if (!p.rest && p.ex.length) h += warmCard(p);
   if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p><div class="row"><button class="btn ghost" id="breathbtn">🌬 Breathwork session</button></div></div>`;
   for (const e of p.ex) {
-    const [id, name, sets, reps, rest, live, cue] = e, k = `${date}_${id}`, r = LOG[k] || { s: [] };
+    const [id, name, , reps, rest, live, cue] = e, sets = setsFor(e), k = `${date}_${id}`, r = LOG[k] || { s: [] };
     const last = lastFor(id, date), tg = targetFor(e, last);
     let rows = "";
     for (let i = 0; i < sets; i++) {
@@ -441,11 +499,11 @@ function renderCoachTab() {
   <p class="note">The coach is a guide based on body angles from your camera, not a medical assessment. Video stays on your phone.</p>`;
 }
 function renderProgress() {
-  if (!HIST.length) return `<header><h1>Progress</h1></header><div class="card"><p>No coached sets yet. Your form scores and recurring issues show here after your first live set.</p></div>`;
+  if (!HIST.length) return `<header><h1>Progress</h1></header>${trendsCard()}<div class="card"><p>No coached sets yet. Your form scores and recurring issues show here after your first live set.</p></div>`;
   const counts = {};
   HIST.forEach(s => s.issues.forEach(i => counts[i.key] = (counts[i.key] || 0) + i.n));
   const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  return `<header><h1>Progress</h1></header>
+  return `<header><h1>Progress</h1></header>${trendsCard()}
   <div class="card"><h3>What keeps coming up</h3>${top.length ? top.map(([k, n]) => `<div class="issue"><b>${esc(FAULTS[k].title)} · ${n} reps</b>${esc(FAULTS[k].cause)}<br><span class="muted">Work on: ${esc(FAULTS[k].fix)}</span></div>`).join("") : "<p>Clean so far. Nice.</p>"}</div>
   <div class="card"><h3>Recent coached sets</h3>${HIST.slice(-12).reverse().map(s => `<div class="row" style="justify-content:space-between"><span>${esc(s.date)} · ${esc(LIVE[s.ex])}</span><span><b>${s.reps}</b> reps · <b>${s.score}%</b> clean</span></div>`).join("")}</div>`;
 }
