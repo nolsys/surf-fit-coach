@@ -36,7 +36,7 @@ button{font:inherit;cursor:pointer}
 header{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 h1{font-size:34px;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
 .sub{color:var(--mute)}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:20}
 nav.tabs button{border:0;background:none;color:var(--mute);padding:12px 4px;font-weight:700}
 nav.tabs button[aria-current=true]{color:var(--sea)}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
@@ -158,8 +158,8 @@ body.hasbar .wrap{padding-bottom:170px}
 .lasttime{font-size:14px;color:var(--mute);margin-top:6px}.lasttime b{color:var(--ink)}
 .goal{background:rgba(255,106,61,.12);border-left:4px solid var(--coral);border-radius:0 10px 10px 0;padding:8px 12px;margin-top:8px;font-size:14px}
 .goal b{display:block;font:800 22px "Barlow Condensed";color:var(--ink)}
-#breath,#paddle{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto}
-#breath .bin,#paddle .bin{max-width:720px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+#breath,#paddle,#mod,#slog{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto}
+#breath .bin,#paddle .bin,#mod .bin,#slog .bin{max-width:720px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
 #breath .bh[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .bstage{height:280px;display:grid;place-items:center}
 .bcirc{width:240px;height:240px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#2a7a92,#0f3b4a);transform:scale(.5);transition:transform 4s ease-in-out}
@@ -179,6 +179,26 @@ body.hasbar .wrap{padding-bottom:170px}
 .trend span{font-size:14px;color:var(--mute)}.trend b{color:var(--ink);font-size:16px}
 .pex{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
 .pex .btn{flex:none}.pex.nogear{opacity:.55}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;margin-bottom:10px}
+.seg button{border:0;background:none;color:var(--mute);font-weight:700;min-height:40px;border-radius:7px;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--sea);color:#0a0f13}
+.pil{font-size:13px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:14px 0 6px}
+.mrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;color:var(--ink);font:inherit}
+.mnum{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;background:var(--line)}
+.mrow.done .mnum{background:var(--ok);color:#0a0f13}.mrow.now .mnum{background:var(--coral);color:#0a0f13}
+.mbar{display:block;height:5px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}.mbar i{display:block;height:100%;background:var(--ok)}
+.lvls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:10px 0 6px}
+.lvls button{min-height:44px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:13px}
+.lvls button[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:#0a0f13}
+.rubl{padding:8px 10px;border-radius:8px;border:1px solid var(--line);margin-top:6px;font-size:15px}.rubl b{display:block}.rubl.on{border-color:var(--coral)}
+.brk{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.brk b{white-space:nowrap}
+.swk{padding:10px 0;border-top:1px solid var(--line);font-size:15px}.swk div{margin-top:4px}
+.fl{display:block;margin-top:12px;font-weight:700;font-size:14px;color:var(--mute)}
+.fl input,.fl textarea{display:block;width:100%;margin-top:4px;font:16px Barlow,sans-serif;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chip{min-height:40px;padding:0 12px;border-radius:20px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#0a0f13}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}.stats div{font-size:12px;color:var(--mute)}.stats b{display:block;font-size:24px;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -186,8 +206,11 @@ body.hasbar .wrap{padding-bottom:170px}
 <div id="rbar" hidden><div id="rtrack" style="width:0"></div><div class="rt" id="rt">1:00</div><div class="rl" id="rl">Tick a set to start your rest</div><button id="rm15">−15s</button><button id="rp15">+15s</button><button id="rgo">Start</button><div class="rbg" id="rbg" aria-live="polite"></div></div>
 <div id="breath" hidden><div class="bin" role="dialog" aria-labelledby="bname"><header><h1 id="bname">Breathwork</h1><button class="btn ghost" id="bclose">Close</button></header><div id="blist"></div><div id="bplay" hidden><div class="bstage"><div class="bcirc" id="bcirc"></div></div><div class="bphase" id="bphase">Ready</div><div class="bcount" id="bcount"></div><div class="muted" id="bround" style="text-align:center"></div><div class="row" style="justify-content:center"><button class="btn ghost" id="bback">Stop</button></div></div></div></div>
 <div id="paddle" hidden><div class="bin" role="dialog" aria-labelledby="pname"><header><h1 id="pname">Paddle speed</h1><button class="btn ghost" id="pclose">Close</button></header><div id="plist"></div></div></div>
+<div id="mod" hidden><div class="bin" role="dialog" aria-labelledby="mname"><header><h1 id="mname">Module</h1><button class="btn ghost" id="mclose">Close</button></header><div id="mlist"></div></div></div>
+<div id="slog" hidden><div class="bin" role="dialog" aria-labelledby="lname"><header><h1 id="lname">Log a session</h1><button class="btn ghost" id="lclose">Close</button></header><div id="llist"></div></div></div>
 <nav class="tabs" id="tabs">
   <button data-tab="today" aria-current="true">Today</button>
+  <button data-tab="path">Pathway</button>
   <button data-tab="coach">Live coach</button>
   <button data-tab="progress">Progress</button>
 </nav>
@@ -220,6 +243,6 @@ body.hasbar .wrap{padding-bottom:170px}
   </div>
 </div>
 
-<script type="module" src="app.js?v=37"></script>
+<script type="module" src="app.js?v=38"></script>
 </body>
 </html>
