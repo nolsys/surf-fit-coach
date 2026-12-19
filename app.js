@@ -42,8 +42,9 @@ function sayK(keys, text, force) { if (hasClips(keys)) { try { speechSynthesis.c
 
 /* ---------------- Plan ---------------- */
 // [id, name, sets, reps, rest seconds, live coach key or null, cue]
-// Gear reader server (see worker/). Leave empty until it's deployed; then the app reads gear from photos.
-const GEAR_API = "";
+// AI coach server (see worker/README.md). Leave empty until it's deployed; then gear photos, space scans and clip feedback switch on.
+const AI_API = "";
+const GEAR_API = AI_API ? AI_API + "/gear" : "";
 async function readGear(dataUrl) {
   if (!GEAR_API || !ob) return;
   ob.gearMsg = "Checking your photo for gear..."; drawOnb();
@@ -215,7 +216,7 @@ function buildPlan(p) {
     const used = new Set(), ex = type === "paddle" && !fit ? paddleSession(p) : [];
     for (const cat of type === "paddle" && !fit ? [] : slots) {
       if (ex.length >= n) break;
-      const opts = LIB.filter(x => x[0] !== "circuit" && x[2] === cat && eq.has(x[3]) && !used.has(x[0]) && !(young && x[9] === "power" && x[2] === "lowerStrength"));
+      const opts = LIB.filter(x => x[0] !== "circuit" && x[2] === cat && eq.has(x[3]) && !used.has(x[0]) && !(p.space?.avoid || []).includes(x[0]) && !(young && x[9] === "power" && x[2] === "lowerStrength"));
       if (!opts.length) continue;
       const pick = opts[(wi + ex.length) % opts.length]; used.add(pick[0]);
       let [id, name, , , sets, reps, rest, live, cue, kind] = pick;
@@ -366,7 +367,7 @@ function paddleSession(p) {
   const order = [0, 1, 0, 2, 1, 2, 3, 0, 2], used = new Set(), ex = [], beginner = (p || {}).skillLevel === "Beginner" || (p || {}).level === "Beginner";
   for (const g of order) {
     if (ex.length >= n) break;
-    const id = PADDLE[g][2].find(x => !used.has(x) && LIBBY[x] && eq.has(LIBBY[x][3])); if (!id) continue;
+    const id = PADDLE[g][2].find(x => !used.has(x) && LIBBY[x] && eq.has(LIBBY[x][3]) && !((p || {}).space?.avoid || []).includes(x)); if (!id) continue;
     used.add(id); const [, name, , , sets, reps, rest, live, cue] = LIBBY[id];
     ex.push([id, name, beginner ? Math.max(2, sets - 1) : sets, reps, rest, live, cue]);
   }
@@ -495,6 +496,7 @@ function drawMod(id) {
   if (m.gears) h += `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>The five gears</h3><span class="tag">Barton Lynch</span></div>${m.gears.map(g => `<div class="rubl"><b>Gear ${g[0]}</b>${esc(g[1])}</div>`).join("")}</div>`;
   h += m.sec.map(sec).join("");
   if (m.skate) h += `<div class="card"><h3>🛹 Skate drill</h3><p style="margin:6px 0 0">${esc(m.skate)}</p><div class="muted" style="margin-top:6px">Surfskate (Smoothstar, Carver or similar), or a skateboard on a bank, bowl or half pipe. Helmet always.</div></div>`;
+  h += reviewCard(id);
   if (land.length) h += `<div class="card"><h3>Land fitness for this</h3>${land.map(x => `<div class="brk"><span>${esc(x[1])}</span><b>${x[4]} × ${esc(x[5])}</b></div>`).join("")}</div>`;
   $("mname").textContent = m.n; $("mlist").innerHTML = h;
 }
@@ -537,6 +539,77 @@ document.addEventListener("click", e => {
   if (b.dataset.lf) { keepLog(); slog.feel = +b.dataset.lf; drawLog(); return; }
   if (b.id === "lsave") { keepLog(); if (slog.type === "skate") slog.waves = ""; SURF.push({ d: ymd(now), ...slog }); store.set("sfc-surf", SURF); closeLog(); render(); say(slog.type === "skate" ? "Skate session logged." : "Surf logged. Nice work.", true); return; }
   if (b.id === "visbtn") { openBreath(); return; }
+});
+
+/* ---------------- AI coach (Wayfinder step 3): clip feedback and fitting workouts to your space ---------------- */
+async function aiCall(route, body) {
+  const r = await fetch(AI_API + "/" + route, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const out = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(out.error || "The coach is busy. Try again soon.");
+  return out;
+}
+const shrink = (src, w, h) => { const c = document.createElement("canvas"), s = Math.min(1, 640 / Math.max(w, h)); c.width = Math.round(w * s); c.height = Math.round(h * s); c.getContext("2d").drawImage(src, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.7); };
+// Pull evenly spaced frames from a video, or read a photo, as small JPEGs
+async function framesFrom(file, n) {
+  const url = URL.createObjectURL(file);
+  try {
+    if (file.type.startsWith("image/")) { const im = new Image(); im.src = url; await im.decode(); return [shrink(im, im.naturalWidth, im.naturalHeight)]; }
+    const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("That video couldn't be opened.")); });
+    const d = Math.min(v.duration || 0, 60), out = [];
+    for (let i = 0; i < n; i++) {
+      v.currentTime = Math.max(0, Math.min(d - 0.05, (i + 0.5) * d / n));
+      await new Promise(res => { v.onseeked = res; setTimeout(res, 1500); });
+      out.push(shrink(v, v.videoWidth, v.videoHeight));
+    }
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+function reviewCard(id) {
+  const rv = (PATH.rev || {})[id];
+  const up = AI_API ? `<label class="btn coral" style="display:inline-flex;align-items:center">📹 Upload a clip<input type="file" accept="video/*" data-clip="${id}" hidden></label><label class="btn ghost" style="display:inline-flex;align-items:center">🛹 Skate clip<input type="file" accept="video/*" data-clip="${id}" data-kind="skate" hidden></label>` : "";
+  return `<div class="card"><h3>AI clip feedback</h3>${AI_API ? `<div class="muted">Film from the beach or the skate park, 5 to 30 seconds of this move. The coach looks at 8 frames and grades it against your rubric.</div><div class="row">${up}</div>` : `<div class="muted">Clip feedback switches on once the AI coach server is set up.</div>`}
+  <div id="clipmsg" class="muted" style="margin-top:8px"></div>
+  ${rv ? `<div class="rubl on" style="margin-top:8px"><b>${esc(rv.d.slice(5))} · ${esc(rv.level)}${rv.kind === "skate" ? " · skate" : ""}</b>${rv.good?.length ? `<div>✓ ${rv.good.map(esc).join("<br>✓ ")}</div>` : ""}${rv.fix?.length ? `<div style="margin-top:6px">→ ${rv.fix.map(esc).join("<br>→ ")}</div>` : ""}${rv.next_drill ? `<div style="margin-top:6px"><span class="tag">Next session</span> ${esc(rv.next_drill)}</div>` : ""}${rv.land_drill ? `<div style="margin-top:4px"><span class="tag">On land</span> ${esc(rv.land_drill)}</div>` : ""}<div class="muted" style="margin-top:6px">${esc(rv.seen || "")}</div></div>` : ""}</div>`;
+}
+function spaceCard() {
+  if (!AI_API || !profile) return "";
+  const sp = profile.space;
+  return `<div class="card"><h3>Fit workouts to your space</h3><div class="muted">${sp ? `Fitted ${esc(sp.d)}: ${sp.avoid.length ? sp.avoid.length + " exercises swapped out" : "nothing needed swapping"}${sp.ceiling === "low" ? ", low ceiling" : ""}${sp.floor === "small" ? ", small floor" : ""}.` : "Take a photo or short video of where you train and your gear. Workouts that won't fit get swapped."}</div>
+  ${sp?.notes?.length ? `<ul>${sp.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}<div class="row"><label class="btn ghost" style="display:inline-flex;align-items:center">📷 ${sp ? "Scan again" : "Scan my space"}<input type="file" accept="image/*,video/*" id="roomin" hidden></label>${sp ? `<button class="btn ghost" id="roomclear">Undo</button>` : ""}</div><div id="roommsg" class="muted" style="margin-top:6px"></div></div>`;
+}
+document.addEventListener("change", async e => {
+  const t = e.target;
+  if (t.dataset?.clip && t.files?.[0]) {
+    const id = t.dataset.clip, m = modById(id), msg = $("clipmsg");
+    try {
+      msg.textContent = "Reading your clip...";
+      const frames = await framesFrom(t.files[0], 8);
+      msg.textContent = "The coach is watching. This takes about a minute.";
+      const out = await aiCall("clip", { frames, move: m.n, rubric: m.rub || {}, kind: t.dataset.kind || "surf" });
+      (PATH.rev ||= {})[id] = { d: ymd(now), kind: t.dataset.kind || "surf", ...out }; savePath();
+      if ($("mod") && !$("mod").hidden) drawMod(id);
+      say("Your clip review is ready.", true);
+    } catch (err) { if ($("clipmsg")) $("clipmsg").textContent = err.message || "That clip couldn't be reviewed."; }
+    t.value = "";
+  }
+  if (t.id === "roomin" && t.files?.[0]) {
+    const msg = $("roommsg");
+    try {
+      msg.textContent = "Reading your photo or video...";
+      const images = await framesFrom(t.files[0], 4);
+      msg.textContent = "Checking your space and gear...";
+      const out = await aiCall("room", { images, library: LIB.map(x => [x[0], x[1], x[3]]) });
+      profile = { ...profile, gear: [...new Set([...(profile.gear || []).filter(g => g !== "Just my body" || !out.gear.length), ...out.gear])], space: { d: ymd(now), avoid: out.avoid || [], ceiling: out.ceiling, floor: out.floor, notes: out.notes || [] } };
+      store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); render();
+      say("Your workouts now fit your space.", true);
+    } catch (err) { if ($("roommsg")) $("roommsg").textContent = err.message || "That couldn't be read."; }
+    t.value = "";
+  }
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || b.id !== "roomclear") return;
+  const { space, ...rest } = profile; void space; profile = rest; store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); render();
 });
 
 /* ---------------- Rest timer with spoken countdown and breathing between sets ---------------- */
@@ -683,6 +756,7 @@ function renderToday() {
   <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">Week ${cycleWeek()} ${CYCLE[cycleWeek() - 1][0]} · ${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${!p.rest ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="breathbtn">🌬 Breathwork</button><button class="btn ghost" id="paddlebtn">🏄 Paddle speed</button></div>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
   if (profile) h += cycleBar();
   h += surfWeekCard();
+  h += spaceCard();
   if (!p.rest && p.ex.length) h += warmCard(p);
   if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p><div class="row"><button class="btn ghost" id="breathbtn">🌬 Breathwork session</button><button class="btn ghost" id="paddlebtn">🏄 Paddle speed</button></div></div>`;
   for (const e of p.ex) {
