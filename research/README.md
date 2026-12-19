@@ -1,0 +1,14 @@
+# Research
+
+The research scout runs on a schedule and keeps Wayfinder Fit's training in line with current surf-fitness and general fitness evidence.
+
+- `YYYY-MM-DD.md` (NZ date): each run's findings, with sources and how strong the evidence is.
+- `library-ideas.md`: a running, de-duplicated list of suggested app changes, each marked Proposed, Done or Dropped.
+
+Clearly supported, low-risk changes go to `app.js` on a `research/YYYY-MM-DD` branch as a pull request into `main`. They are never pushed or merged directly. Injury content is general guidance, not medical advice.
+
+## Runs
+- 2026-12-16 (PR #1): sprint paddling and shoulder ER:IR balance, surfer's shoulder, pop-up strength, turning power, older surfers and balance, SMI warm-up.
+- 2026-12-17 (PR #2, stacked on #1): repeat-sprint paddle conditioning, back as the top overuse site, fast power training for 60+, youth strength training, Nordic curls.
+- 2026-12-18 (PR #3): paddle catch technique, older surfers' pop-up speed, hydration, female-specific research gap. Overlaps PR #1 (both add `bander` and `ytw`).
+- [2026-12-19](2026-12-19.md): ankle and hip mobility for safer aerial landings, fatigue after long surfs, breath-hold safety, Australia's 2026 24-hour movement guidelines, creatine for older lifters.
