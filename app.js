@@ -114,6 +114,17 @@ const LIB = [
  ["swimmer","Prone swimmers","paddle","body",3,"12",45,null,"Lift chest, sweep arms like a stroke.","strength"],
  ["facepull","Band pull-aparts and face pulls","paddle","bands",3,"15",45,null,"Shoulder health for paddling.","size"],
  ["rowerg","Row intervals","paddle","cardio",1,"10 min",60,null,"30 s hard, 30 s easy.","strength"],
+ ["chinup","Chin-ups","paddle","bar",4,"6-10",90,null,"Full hang to chest at the bar. The base of paddle strength.","strength"],
+ ["pronepd","Prone cable pulldown","paddle","gym",3,"10-12",60,null,"Lie face down on a bench in front of the cable, chest up, pull elbows to your ribs. Closest gym move to the paddle angle.","size"],
+ ["incrow","Incline prone dumbbell row","paddle","db",3,"10",60,null,"Chest on a bench at 30 degrees, pull to the hips, squeeze at the top.","size"],
+ ["strarm","Straight-arm cable pulldown","paddle","gym",3,"12",60,null,"Arms long, sweep the bar down to your thighs like the catch and pull of a stroke.","strength"],
+ ["bandburst","Band paddle bursts","paddle","bands",6,"30 s",30,null,"Face down on a bench or Swiss ball, band anchored ahead. Paddle flat out, alternate arms, long reach.","power"],
+ ["superman","Superman holds","paddle","body",3,"20 s",30,null,"Chest, arms and legs off the floor. This is your paddle position, so own it.","strength"],
+ ["cobra","Cobra lifts","paddle","body",3,"12",30,null,"Hands by your ribs, lift the chest with your back, not your arms. Keeps your chest up when you paddle.","strength"],
+ ["ytw","Prone Y-T-W raises","paddle","db",3,"8 each",45,null,"Face down on an incline bench, light weights, thumbs up. Shoulders that last.","strength"],
+ ["skierg","Ski erg or row: 20 on, 10 off","paddle","cardio",1,"8 rounds",60,null,"20 s flat out, 10 s easy. Short and hard, like sprinting for a set wave.","power"],
+ ["swimsprint","Freestyle sprints","paddle","pool",8,"25 m",30,null,"Flat out for 25 m, rest, go again. High elbow, long reach.","power"],
+ ["paddleswim","Swim with hand paddles","paddle","pool",4,"100 m",45,null,"Hand paddles add pull. Long, smooth strokes.","strength"],
  ["popup","Surf pop-ups","popup","body",3,"8",60,"popup","Snap to stance, chest up, no knees.","power"],
  ["popupburpee","Pop-up burpees","popup","body",3,"8",60,"popup","Land in your surf stance every rep.","power"],
  ["medslam","Med ball slams","rotation","medball",4,"6",60,null,"Reach tall, slam hard.","power"],
@@ -146,19 +157,28 @@ const SESS = {
   full: ["Full body surf strength", ["lowerPower", "upperPull", "lowerStrength", "upperPush", "rotation", "core", "paddle", "balance", "mobility"]],
   skills: ["Surf skills + conditioning", ["popup", "balance", "rotation", "lowerPower", "core", "paddle", "conditioning", "mobility", "balance"]],
   mobility: ["Mobility + core", ["mobility", "mobility", "core", "balance", "core", "mobility", "balance", "core", "mobility"]],
-  size: ["Upper size + paddle", ["upperPull", "upperPush", "upperPull", "upperPush", "paddle", "core", "rotation", "paddle", "mobility"]]
+  size: ["Upper size + paddle", ["upperPull", "upperPush", "upperPull", "upperPush", "paddle", "core", "rotation", "paddle", "mobility"]],
+  paddle: ["Paddle speed", ["paddle", "paddle", "upperPull", "paddle", "paddle", "core", "paddle", "paddle", "mobility"]]
 };
 const WEEK = { 1: [["full"]], 2: [["lower"], ["upper"]], 3: [["lower"], ["upper"], ["rotation"]], 4: [["lower"], ["upper"], ["rotation"], ["size"]], 5: [["lower"], ["upper"], ["skills"], ["rotation"], ["size"]], 6: [["lower"], ["upper"], ["skills"], ["rotation"], ["size"], ["mobility"]], 7: [["lower"], ["upper"], ["skills"], ["rotation"], ["size"], ["mobility"], ["mobility"]] };
 const DAYSET = { 1: [0], 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5], 7: [0, 1, 2, 3, 4, 5, 6] };
 const DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function gearSet(p) {
+  const g = (p || {}).gear || [], eq = new Set(["body"]);
+  if (g.includes("Full gym")) ["gym", "db", "bands", "bar", "medball", "cardio", "box"].forEach(x => eq.add(x));
+  const GEAR = { "Dumbbells or kettlebells": "db", "Resistance bands": "bands", "Pull-up bar": "bar", "Medicine ball": "medball", "Rower, bike or ski erg": "cardio", "Box, bench or step": "box", "Pool or ocean swims": "pool" };
+  for (const k in GEAR) if (g.includes(k)) eq.add(GEAR[k]);
+  if ((p || {}).age === "Under 13") { for (const x of [...eq]) if (!["body", "bands", "pool"].includes(x)) eq.delete(x); }
+  return eq;
+}
 function buildPlan(p) {
   const g = p.gear || [];
   const eq = new Set(["body"]);
   if (g.includes("Full gym")) ["gym", "db", "bands", "bar", "medball", "cardio", "box"].forEach(x => eq.add(x));
-  const GEAR = { "Dumbbells or kettlebells": "db", "Resistance bands": "bands", "Pull-up bar": "bar", "Medicine ball": "medball", "Rower, bike or ski erg": "cardio", "Box, bench or step": "box" };
+  const GEAR = { "Dumbbells or kettlebells": "db", "Resistance bands": "bands", "Pull-up bar": "bar", "Medicine ball": "medball", "Rower, bike or ski erg": "cardio", "Box, bench or step": "box", "Pool or ocean swims": "pool" };
   for (const k in GEAR) if (g.includes(k)) eq.add(GEAR[k]);
   const young = p.age === "Under 13", teen = p.age === "13 to 17", older = p.age === "60+" || p.age === "45 to 59";
-  if (young) { eq.clear(); eq.add("body"); eq.add("bands"); }
+  if (young) { const pool = eq.has("pool"); eq.clear(); eq.add("body"); eq.add("bands"); if (pool) eq.add("pool"); }
   const goals = new Set(p.goals || []), imp = new Set(p.improve || []);
   const boost = [];
   if (goals.has("Faster pop-up") || imp.has("Pop-up")) boost.push("popup");
@@ -181,15 +201,17 @@ function buildPlan(p) {
   const days = Math.min(7, Math.max(1, parseInt(p.days, 10) || 3)), beginner = p.skillLevel === "Beginner" || p.level === "Beginner";
   const fit = p.focus === "Just getting super fit";
   if (fit || goals.has("Get super fit") || goals.has("Cardio and endurance") || goals.has("General fitness")) boost.unshift("conditioning");
-  const FITNAME = { lower: "Legs + power", upper: "Upper body", rotation: "Full body + core", full: "Full body", skills: "Conditioning", size: "Upper body size", mobility: "Mobility + core" };
+  const FITNAME = { lower: "Legs + power", upper: "Upper body", rotation: "Full body + core", full: "Full body", skills: "Conditioning", size: "Upper body size", mobility: "Mobility + core", paddle: "Pull strength + engine" };
   const SWAP = { popup: "conditioning", paddle: "upperPull", balance: "core" };
   const plan = DN.map(d => ({ d, name: fit ? "Rest or active recovery" : "Surf or rest", rest: true, ex: [] }));
-  WEEK[days].forEach(([type], wi) => {
+  const week = WEEK[days].map(x => x[0]);
+  if (boost.includes("paddle") && days >= 2) { const at = week.indexOf("size") >= 0 ? week.indexOf("size") : week.indexOf("upper"); if (at >= 0) week[at] = "paddle"; }
+  week.forEach((type, wi) => {
     let [title, slotsBase] = SESS[type];
     if (fit) { title = FITNAME[type]; slotsBase = slotsBase.map(c => SWAP[c] || c); }
     const slots = [...new Set([...[...new Set(boost)].slice(0, 3), ...slotsBase])].concat(slotsBase).slice(0, 40);
-    const used = new Set(), ex = [];
-    for (const cat of slots) {
+    const used = new Set(), ex = type === "paddle" && !fit ? paddleSession(p) : [];
+    for (const cat of type === "paddle" && !fit ? [] : slots) {
       if (ex.length >= n) break;
       const opts = LIB.filter(x => x[0] !== "circuit" && x[2] === cat && eq.has(x[3]) && !used.has(x[0]) && !(young && x[9] === "power" && x[2] === "lowerStrength"));
       if (!opts.length) continue;
@@ -211,12 +233,13 @@ const LIVE = { squat: "Squat", hinge: "Hinge / RDL", pushup: "Push-up", popup: "
   jump: "Jumps", lunge: "Lunge / split squat", swing: "Kettlebell swing", press: "Press", pull: "Pull / row", raise: "Lateral raise",
   burpee: "Burpee", climber: "Mountain climbers", slam: "Med ball slam", rotate: "Rotation", hip9090: "90/90 hips", plank: "Plank hold",
   deadbug: "Dead bug", kneeraise: "Knee raise", balance: "Single-leg balance", calf: "Calf raise", paddle: "Paddle / swimmers", ankle: "Ankle mobility",
-  t_row: "Row intervals", t_sprint: "Sprint intervals", t_sled: "Sled push", t_circuit: "Finisher circuit", t_zone2: "Easy cardio", t_complex: "Dumbbell complex", t_steps: "Footwork drill" };
+  t_burst: "Paddle bursts 30/30", t_tabata: "Paddle engine 20/10", t_row: "Row intervals", t_sprint: "Sprint intervals", t_sled: "Sled push", t_circuit: "Finisher circuit", t_zone2: "Easy cardio", t_complex: "Dumbbell complex", t_steps: "Footwork drill" };
 const EXLIVE = { goblet: "squat", backsq: "squat", bwsquat: "squat", bandsq: "squat", squat: "squat", boxjump: "jump", jumpsq: "jump", broad: "jump", bounds: "jump", skater: "jump",
   splitsq: "lunge", lunge: "lunge", rdl: "hinge", trapdl: "hinge", sldl: "hinge", kbswing: "swing", pushup: "pushup", expush: "pushup", dbpress: "press", incline: "press", bandpress: "press",
   pullup: "pull", pullup2: "pull", latpd: "pull", dbrow: "pull", row: "pull", bandrow: "pull", invrow: "pull", facepull: "pull", lateral: "raise", popup: "popup", popupburpee: "popup",
   burpee: "burpee", climber: "climber", medslam: "slam", slam: "slam", rotthrow: "rotate", chop: "rotate", russian: "rotate", tspine: "rotate", hipopen: "hip9090", plank: "plank", copen: "plank",
   deadbug: "deadbug", kneeraise: "kneeraise", slbalance: "balance", calf: "calf", paddlepull: "paddle", swimmer: "paddle", ankle: "ankle", crossstep: "t_steps",
+  chinup: "pull", pronepd: "pull", incrow: "pull", strarm: "pull", cobra: "paddle", bandburst: "t_burst", skierg: "t_tabata",
   rowerg: "t_row", bikeint: "t_sprint", sled: "t_sled", circuit: "t_circuit", zone2: "t_zone2", dbcomplex: "t_complex" };
 const liveFor = (id, given) => EXLIVE[id] || given || null;
 
@@ -293,7 +316,7 @@ function cycleBar() {
 const WARM_LOWER = [["Easy bike or skipping", "3 min"], ["Leg swings, front and side", "10/side"], ["Hip openers (90/90 switches)", "8/side"], ["Glute bridges", "12"], ["Bodyweight squats", "10"], ["Walking lunges with a twist", "6/side"], ["Pogo hops", "2 x 10"], ["Practice jumps at half effort", "3"]];
 const WARM_UPPER = [["Row or skipping", "3 min"], ["Arm circles, forward and back", "10 each"], ["Band pull-aparts", "15"], ["Band shoulder dislocates", "10"], ["Cat-cow", "8"], ["Scap push-ups", "10"], ["Easy push-ups", "8"], ["Light med ball throws", "5"]];
 const WARMD = store.get("sfc-warm", {});
-const warmFor = p => /upper/i.test(p.name) ? WARM_UPPER : WARM_LOWER;
+const warmFor = p => /upper|paddle|pull/i.test(p.name) ? WARM_UPPER : WARM_LOWER;
 function warmCard(p) {
   const wu = warmFor(p), key = ymd(now) + "_" + p.d, done = new Set(WARMD[key] || []);
   return `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>Warm-up</h3><span class="tag">${done.size}/${wu.length} · about 8 min</span></div><div class="muted">Move easy, then build speed. Tap each one as you go.</div><div class="wl">${wu.map((w, j) => `<button class="wi" data-warm="${esc(key)}" data-j="${j}" aria-pressed="${done.has(j)}"><span>${esc(w[0])}</span><b>${esc(w[1])}</b></button>`).join("")}</div></div>`;
@@ -326,6 +349,54 @@ function trendsCard() {
   if (!t.length) return `<div class="card"><h3>Strength trends</h3><p class="muted">Log the same exercise on two different days and your weights or reps show here.</p></div>`;
   return `<div class="card"><h3>Strength trends</h3>${t.slice(0, 12).map(x => `<div class="trend"><span>${esc(x.name)}<br><b>${x.pts[0]} → ${x.pts.at(-1)} ${x.kg ? "kg" : "reps"}</b></span>${spark(x.pts)}</div>`).join("")}</div>`;
 }
+
+/* ---------------- Paddle speed: the faster you paddle, the more waves you catch ---------------- */
+const PADDLE = [
+  ["Pull strength", "The base. Strong lats and upper back give every stroke more pull.", ["chinup", "pronepd", "pullup", "incrow", "latpd", "strarm", "dbrow", "bandrow", "invrow"]],
+  ["Paddle power", "Paddle-specific work at the angle you paddle from, fast.", ["bandburst", "paddlepull", "swimmer"]],
+  ["Paddle posture", "Keeps your chest up and your stroke long, and keeps shoulders healthy.", ["ytw", "superman", "cobra", "facepull"]],
+  ["The engine", "Short, hard intervals so you can sprint for a wave and still have gas for the next.", ["skierg", "rowerg"]],
+  ["In the water", "Nothing beats paddling and swimming. Do these in the pool or ocean.", ["swimsprint", "paddleswim"]]
+];
+const PTIMER = { bandburst: "t_burst", skierg: "t_tabata", rowerg: "t_row" };
+function paddleSession(p) {
+  const eq = gearSet(p), n = { "15 minutes": 3, "30 minutes": 4, "45 minutes": 6, "60 minutes": 7, "90 minutes": 9 }[(p || {}).length] || 6;
+  const order = [0, 1, 0, 2, 1, 2, 3, 0, 2], used = new Set(), ex = [], beginner = (p || {}).skillLevel === "Beginner" || (p || {}).level === "Beginner";
+  for (const g of order) {
+    if (ex.length >= n) break;
+    const id = PADDLE[g][2].find(x => !used.has(x) && LIBBY[x] && eq.has(LIBBY[x][3])); if (!id) continue;
+    used.add(id); const [, name, , , sets, reps, rest, live, cue] = LIBBY[id];
+    ex.push([id, name, beginner ? Math.max(2, sets - 1) : sets, reps, rest, live, cue]);
+  }
+  return ex;
+}
+function applyPaddleDay() {
+  const o = store.get("sfc-pday", null);
+  if (o && o.date === ymd(now) && Array.isArray(o.ex)) PLAN[todayIdx] = { d: DN[todayIdx], name: "Paddle speed", ex: o.ex, paddle: true, was: PLAN[todayIdx]?.name };
+}
+function drawPaddle() {
+  const eq = gearSet(profile), on = PLAN[todayIdx]?.paddle;
+  let h = `<div class="card pcard"><h3>The faster you paddle, the more waves you catch</h3><p class="muted">Build paddle speed in five parts: pull strength, paddle power, posture, the engine, and time in the water. Do a paddle session once or twice a week, on top of your plan or in place of an upper body day.</p>
+  <div class="row">${on ? `<button class="btn" id="pundo">Back to today's plan</button>` : `<button class="btn coral" id="pgo">Do a paddle session today</button>`}</div></div>`;
+  for (const [title, why, ids] of PADDLE) {
+    h += `<div class="card"><h3>${esc(title)}</h3><div class="muted">${esc(why)}</div>`;
+    for (const id of ids) {
+      const x = LIBBY[id]; if (!x) continue; const have = eq.has(x[3]);
+      h += `<div class="pex${have ? "" : " nogear"}"><div><b>${esc(x[1])}</b> <span class="tag">${x[4]} × ${esc(x[5])}</span>${have ? "" : ` <span class="tag">Not in your gear</span>`}<div class="muted">${esc(x[8])}</div></div>${PTIMER[id] ? `<button class="btn ghost" data-live="${PTIMER[id]}">⏱ Timer</button>` : ""}</div>`;
+    }
+    h += `</div>`;
+  }
+  $("plist").innerHTML = h;
+}
+function openPaddle() { stopRest(); drawPaddle(); $("paddle").hidden = false; document.body.style.overflow = "hidden"; }
+function closePaddle() { const el = $("paddle"); if (el && !el.hidden) { el.hidden = true; document.body.style.overflow = ""; } }
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "paddlebtn") openPaddle();
+  else if (b.id === "pclose") closePaddle();
+  else if (b.id === "pgo") { store.set("sfc-pday", { date: ymd(now), ex: paddleSession(profile) }); applyPaddleDay(); dayIdx = todayIdx; closePaddle(); render(); scrollTo(0, 0); say("Paddle session. Let's get you catching more waves.", true); }
+  else if (b.id === "pundo") { store.set("sfc-pday", null); if (profile) PLAN = buildPlan(profile); drawPaddle(); render(); }
+});
 
 /* ---------------- Rest timer with spoken countdown and breathing between sets ---------------- */
 let rLeft = 60, rTotal = 60, rIv = null, rNext = "Next set.", gT = [], bpi = 0, acx = null;
@@ -468,10 +539,10 @@ function renderToday() {
   const p = PLAN[dayIdx], date = ymd(now);
   let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${esc(C().name)}</b></span></button></header>
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
-  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">Week ${cycleWeek()} ${CYCLE[cycleWeek() - 1][0]} · ${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${!p.rest ? `<button class="btn ghost" id="breathbtn" style="margin-top:12px;display:block">🌬 Breathwork</button>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
+  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">Week ${cycleWeek()} ${CYCLE[cycleWeek() - 1][0]} · ${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${!p.rest ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="breathbtn">🌬 Breathwork</button><button class="btn ghost" id="paddlebtn">🏄 Paddle speed</button></div>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
   if (profile) h += cycleBar();
   if (!p.rest && p.ex.length) h += warmCard(p);
-  if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p><div class="row"><button class="btn ghost" id="breathbtn">🌬 Breathwork session</button></div></div>`;
+  if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p><div class="row"><button class="btn ghost" id="breathbtn">🌬 Breathwork session</button><button class="btn ghost" id="paddlebtn">🏄 Paddle speed</button></div></div>`;
   for (const e of p.ex) {
     const [id, name, , reps, rest, live, cue] = e, sets = setsFor(e), k = `${date}_${id}`, r = LOG[k] || { s: [] };
     const last = lastFor(id, date), tg = targetFor(e, last);
@@ -532,7 +603,7 @@ document.addEventListener("click", e => {
   if (b.dataset.tab) { tab = b.dataset.tab; render(); scrollTo(0, 0); return; }
   if (b.dataset.day) { dayIdx = +b.dataset.day; render(); return; }
   if (b.dataset.demo) { openDemo(b.dataset.demo, b.dataset.name, b.dataset.cue, b.dataset.dlive); return; }
-  if (b.dataset.live) { closeDemo(); stopRest(); openCoach(b.dataset.live); return; }
+  if (b.dataset.live) { closeDemo(); stopRest(); closePaddle(); openCoach(b.dataset.live); return; }
   if (b.classList.contains("tick")) {
     const r = LOG[b.dataset.k] ||= { s: [] }, v = r.s[b.dataset.i] ||= {}; v.d = !v.d;
     if (v.d) { // an empty box takes today's target, so the log matches what was lifted
@@ -634,12 +705,13 @@ const SETUP = {
   calf: "Side-on, feet in frame.",
   paddle: "Side-on at floor level, lying face down.",
   ankle: "Side-on, knee and foot in frame.",
+  t_burst: "No camera needed. Lie face down and paddle flat out when I say go.", t_tabata: "No camera needed. Ski erg or rower, flat out on go.",
   t_row: "No camera needed. I'll call the work and rest.", t_sprint: "No camera needed. I'll call the work and rest.", t_sled: "No camera needed. I'll call each push and rest.",
   t_circuit: "No camera needed. I'll call the work and rest.", t_zone2: "No camera needed. Keep it conversational, I'll check in every five minutes.",
   t_complex: "No camera needed. I'll call each round and rest.", t_steps: "No camera needed. I'll call each round."
 };
 // Interval timers: [work s, rest s, rounds]
-const TIMERS = { t_row: [30, 30, 10], t_sprint: [20, 40, 8], t_sled: [20, 70, 4], t_circuit: [40, 20, 10], t_zone2: [300, 0, 4], t_complex: [60, 90, 3], t_steps: [60, 30, 3] };
+const TIMERS = { t_burst: [30, 30, 6], t_tabata: [20, 10, 8], t_row: [30, 30, 10], t_sprint: [20, 40, 8], t_sled: [20, 70, 4], t_circuit: [40, 20, 10], t_zone2: [300, 0, 4], t_complex: [60, 90, 3], t_steps: [60, 30, 3] };
 const UPPER = new Set(["press", "pull", "raise", "rotate", "hip9090"]);
 const UNIT = k => k.startsWith("t_") ? "rounds" : ["plank", "balance"].includes(k) ? "5-second blocks" : "reps";
 
@@ -1261,7 +1333,7 @@ const OQ = [
   { k: "weight", type: "number", title: "What do you weigh?", ph: "kg", note: "Used to set your starting weights and track progress. You can skip this." },
   { k: "body", type: "one", title: "Which is closest to your build?", opts: ["Lean and light", "Athletic", "Solid and strong", "Carrying a bit extra"] },
   { k: "goals", type: "many", title: "What do you want from training?", opts: ["More paddle power", "Faster pop-up", "Stronger turns", "Explosive power", "Get leaner", "Build muscle", "Stay injury-free", "Compete better", "Longboard style", "General fitness", "Cardio and endurance", "Get super fit"] },
-  { k: "gear", type: "many", title: "What have you got to train with?", opts: ["Full gym", "Dumbbells or kettlebells", "Resistance bands", "Pull-up bar", "Medicine ball", "Rower, bike or ski erg", "Box, bench or step", "Just my body"], note: "Tick everything you can use. Your workouts only use this gear." },
+  { k: "gear", type: "many", title: "What have you got to train with?", opts: ["Full gym", "Dumbbells or kettlebells", "Resistance bands", "Pull-up bar", "Medicine ball", "Rower, bike or ski erg", "Box, bench or step", "Pool or ocean swims", "Just my body"], note: "Tick everything you can use. Your workouts only use this gear." },
   { k: "photos", type: "photos", title: "Show me your gear and space.", note: "Snap your equipment and where you train, so your mentor can fit exercises to what you've got. You can skip this." },
   { k: "days", type: "one", title: "How many days a week can you train?", opts: ["1", "2", "3", "4", "5", "6", "7"], grid: true },
   { k: "length", type: "one", title: "How long do you want each workout to be?", opts: ["15 minutes", "30 minutes", "45 minutes", "60 minutes", "90 minutes"], note: "Includes a short warm-up. You can change it any time." },
@@ -1298,7 +1370,7 @@ document.addEventListener("click", async e => {
   if (b.id === "accverify") {
     const code = ($("acccode").value || "").replace(/\D/g, ""); if (code.length !== 6) { acc.msg = "The code is 6 digits."; drawAcct(); return; }
     acc.msg = "Checking..."; drawAcct();
-    try { acctUser = await acct.verifyCode(acc.email, code); if (await syncAfterSignIn()) return; profile = store.get("sfc-profile", null); coachSel = store.get("sfc-coach", coachSel); if (profile) PLAN = buildPlan(profile); closeAcct(); if (!profile && !ob) openOnb(); }
+    try { acctUser = await acct.verifyCode(acc.email, code); if (await syncAfterSignIn()) return; profile = store.get("sfc-profile", null); coachSel = store.get("sfc-coach", coachSel); if (profile) PLAN = buildPlan(profile); applyPaddleDay(); closeAcct(); if (!profile && !ob) openOnb(); }
     catch { acc.msg = "That code didn't work. Check it, or send a new one."; drawAcct(); }
     return;
   }
@@ -1309,7 +1381,7 @@ const fitOnly = a => (a || {}).focus === "Just getting super fit";
 const skipQ = i => OQ[i] && ((OQ[i].surf && fitOnly(ob.a)) || (ob.edit && !ob.edit.includes(OQ[i].k)));
 const isLastQ = () => { let i = ob.step + 1; while (skipQ(i)) i++; return i >= OQ.length; };
 function openEdit() { ob = { edit: ["gear", "photos", "days", "length"], a: JSON.parse(JSON.stringify(profile || {})), step: 0 }; while (skipQ(ob.step)) ob.step++; $("onb").hidden = false; drawOnb(); }
-function closeEdit(save) { if (save) { profile = { ...profile, ...ob.a }; store.set("sfc-profile", profile); PLAN = buildPlan(profile); } $("onb").hidden = true; ob = null; render(); }
+function closeEdit(save) { if (save) { profile = { ...profile, ...ob.a }; store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); } $("onb").hidden = true; ob = null; render(); }
 function openOnb() { ob = { step: -1, a: { goals: [], gear: [] } }; $("onb").hidden = false; drawOnb(); }
 function drawOnb() {
   const el = $("onb");
@@ -1370,7 +1442,7 @@ function obNext() {
 document.addEventListener("click", e => {
   const b = e.target.closest("#onb button"); if (!b || !ob) return;
   if (b.id === "ostart") { $("onb").hidden = true; ob = null; openPicker(true); return; }
-  if (b.id === "odone") { $("onb").hidden = true; ob = null; PLAN = buildPlan(profile); if (acct.enabled() && !acctUser) openAcct("save", () => render()); else render(); return; }
+  if (b.id === "odone") { $("onb").hidden = true; ob = null; PLAN = buildPlan(profile); applyPaddleDay(); if (acct.enabled() && !acctUser) openAcct("save", () => render()); else render(); return; }
   if (b.id === "ologin") { if (acct.enabled()) { ob = null; openAcct("login"); } else b.textContent = "Accounts are coming soon. Get started for now."; return; }
   if (b.id === "oback" && ob.edit) { let i = ob.step - 1; while (i >= 0 && skipQ(i)) i--; if (i < 0) closeEdit(false); else { ob.step = i; drawOnb(); } return; }
   if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else { ob.step--; while (ob.step > 0 && skipQ(ob.step)) ob.step--; } drawOnb(); return; }
@@ -1385,7 +1457,7 @@ document.addEventListener("click", e => {
 });
 
 render();
-if (profile) { PLAN = buildPlan(profile); render(); }
+if (profile) { PLAN = buildPlan(profile); applyPaddleDay(); render(); }
 if (!coachSel) openOnb(); else if (!profile) { ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; $("onb").hidden = false; drawOnb(); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 

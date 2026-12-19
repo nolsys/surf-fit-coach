@@ -158,8 +158,8 @@ body.hasbar .wrap{padding-bottom:170px}
 .lasttime{font-size:14px;color:var(--mute);margin-top:6px}.lasttime b{color:var(--ink)}
 .goal{background:rgba(255,106,61,.12);border-left:4px solid var(--coral);border-radius:0 10px 10px 0;padding:8px 12px;margin-top:8px;font-size:14px}
 .goal b{display:block;font:800 22px "Barlow Condensed";color:var(--ink)}
-#breath{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto}
-#breath .bin{max-width:720px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+#breath,#paddle{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto}
+#breath .bin,#paddle .bin{max-width:720px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
 #breath .bh[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .bstage{height:280px;display:grid;place-items:center}
 .bcirc{width:240px;height:240px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#2a7a92,#0f3b4a);transform:scale(.5);transition:transform 4s ease-in-out}
@@ -177,12 +177,15 @@ body.hasbar .wrap{padding-bottom:170px}
 .wi[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#0a0f13}.wi[aria-pressed=true] b{color:#0a0f13}
 .trend{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .trend span{font-size:14px;color:var(--mute)}.trend b{color:var(--ink);font-size:16px}
+.pex{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.pex .btn{flex:none}.pex.nogear{opacity:.55}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
 <div id="rbar" hidden><div id="rtrack" style="width:0"></div><div class="rt" id="rt">1:00</div><div class="rl" id="rl">Tick a set to start your rest</div><button id="rm15">−15s</button><button id="rp15">+15s</button><button id="rgo">Start</button><div class="rbg" id="rbg" aria-live="polite"></div></div>
 <div id="breath" hidden><div class="bin" role="dialog" aria-labelledby="bname"><header><h1 id="bname">Breathwork</h1><button class="btn ghost" id="bclose">Close</button></header><div id="blist"></div><div id="bplay" hidden><div class="bstage"><div class="bcirc" id="bcirc"></div></div><div class="bphase" id="bphase">Ready</div><div class="bcount" id="bcount"></div><div class="muted" id="bround" style="text-align:center"></div><div class="row" style="justify-content:center"><button class="btn ghost" id="bback">Stop</button></div></div></div></div>
+<div id="paddle" hidden><div class="bin" role="dialog" aria-labelledby="pname"><header><h1 id="pname">Paddle speed</h1><button class="btn ghost" id="pclose">Close</button></header><div id="plist"></div></div></div>
 <nav class="tabs" id="tabs">
   <button data-tab="today" aria-current="true">Today</button>
   <button data-tab="coach">Live coach</button>
@@ -217,6 +220,6 @@ body.hasbar .wrap{padding-bottom:170px}
   </div>
 </div>
 
-<script type="module" src="app.js?v=36"></script>
+<script type="module" src="app.js?v=37"></script>
 </body>
 </html>
