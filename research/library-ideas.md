@@ -1,0 +1,79 @@
+# Library ideas
+
+A running, de-duplicated list of suggested changes to the Wayfinder Fit app, each marked **Proposed**, **Done** (merged or in an open PR) or **Dropped**. This copy merges the lists from the 2026-12-16 to 2026-12-21 branches, so prefer the newest copy if those PRs conflict on this file.
+
+LIB field order: `[id, name, category, equipment, sets, reps, rest s, live key, cue, kind]`
+
+## New exercises
+
+| Status | Entry | Why | Source |
+|---|---|---|---|
+| Done (PR #1 and PR #3, duplicated: keep one) | `["bander","Band external rotation","paddle","bands",3,"12/side",45,null,"Towel under the elbow, elbow at your side. Rotate out slow. Balances the paddling muscles.","strength"]` | ER:IR balance is linked to paddle speed and shoulder health | 2026-12-16 #1–2, 2026-12-18 #1 |
+| Done on `main` already (dumbbell version, Paddle speed update). PR #1, #2 and #3 each add a second `ytw` with the same id: drop that line when merging | `["ytw","Prone Y-T-W raises","paddle","body",3,"6 each",45,null,"Face down, thumbs up. Lift arms into a Y, T then W. Back of the shoulders.","strength"]` | No-gear rear-shoulder work | 2026-12-16 #2 |
+| Done (PR #1) | `["textend","Upper-back extensions over a roller","mobility","body",2,"10",30,null,"Roller or rolled towel under the upper back, hands behind head. Arch over it. Better paddle posture.","strength"]` | Thoracic extension protects the shoulder | 2026-12-16 #2 |
+| Done (PR #2) | `["chairstand","Fast chair stands","lowerPower","body",3,"8",60,"squat","Sit down slow, stand up as fast as you can. Leg power without the landing impact.","power"]` | Low-impact power for 60+ | 2026-12-17 #3 |
+| Done (PR #2) | `["sideplank","Side plank","core","body",3,"30 s/side",45,null,"Elbow under shoulder, hips high, body in one line. Trunk endurance for long paddles.","strength"]` | Back is the top overuse site | 2026-12-17 #2 |
+| Done (PR #2) | `["rsprint","Repeat sprints (paddle-style)","conditioning","cardio",1,"10 x 10 s",60,null,"10 s all out, start the next one every 40 s. Like sprinting for wave after wave. Ski erg is closest to paddling.","power"]` | Repeat-sprint paddle pattern | 2026-12-17 #1 |
+| Done (PR #3) | `["birddog","Bird dogs","core","body",3,"8/side",30,null,"Reach long, hips level, hold 2 s. Low-back endurance for paddling.","strength"]` | Low-back endurance | 2026-12-18 #4 |
+| Done (PR #3) | `["dropstick","Drop and stick landings","lowerPower","box",3,"5",60,null,"Step off the box, land soft in your surf stance, knees out, freeze 2 s. Safer landings.","power"]` | Landing skill before more jumping. Also in the junior aerial program (2026-12-19 #1) | 2026-12-18, 2026-12-19 #1 |
+| Done (PR #4) | `["hipflexor","Half-kneeling hip flexor stretch","mobility","body",2,"30 s/side",20,null,"Back knee down, tuck your tailbone and squeeze that glute, then ease forward. Back-hip mobility for landings and low stances.","strength"]` | Back-leg hip-extension mobility predicted softer air landings | 2026-12-19 #1 |
+| Proposed | `["pecstretch","Doorway pec stretch","mobility","body",2,"30 s/side",20,null,"Forearm on the door frame, step through gently. Opens the chest after paddling.","strength"]` | Stretch the internal rotators and pec minor | 2026-12-16 #2 |
+| Proposed | `["isopush","Isometric push-up hold","upperPush","body",3,"5 x 5 s",60,"pushup","Hold 5 cm off the floor, push as hard as you can. Pop-up strength.","strength"]` | Max pressing strength for weaker surfers' pop-ups | 2026-12-16 #3 |
+| Proposed | `["wpullup","Weighted pull-ups","upperPull","gym",4,"3-5",120,null,"Add load once you can do 10 clean. Paddle power.","strength"]` | Pull-up strength relative to body weight is linked to sprint paddling, and a 5-week trial improved it. Most useful below about 1.2 x bodyweight total load. Adults and older teens with good technique | 2026-12-16 #1, 2026-12-21 #1 |
+| Proposed | `["nordic","Nordic hamstring curls","lowerStrength","body",2,"5",90,null,"Knees on a pad, feet held. Lower as slowly as you can, catch with your hands.","strength"]`. Needs an anchor, so teens and adults, once a week | Halves hamstring injuries in field sports. Untested in surfing | 2026-12-17 #5 |
+| Proposed | `["isoER","Side-lying external rotation (light dumbbell)","paddle","db",3,"12/side",45,null,"Elbow on your hip, towel under it, rotate up slow.","strength"]` | Dumbbell version of `bander` | 2026-12-18 #1 |
+| Done (PR #5) | `["farmer","Farmer carry","core","db",3,"30 m",60,null,"Heavy dumbbells at your sides, walk tall, ribs down, no leaning. Grip and trunk strength for paddling.","strength"]` | Grip and paddle force go with ranking in juniors; grip tracks long-term health | 2026-12-20 #3 |
+| Proposed | `["deadhang","Dead hang","upperPull","bar",3,"20-30 s",60,null,"Hang from the bar, shoulders gently set down, breathe. Grip and shoulders. Skip if hanging hurts your shoulder.","strength"]` | Bodyweight grip option for people without dumbbells | 2026-12-20 #3 |
+| Done (PR research/2026-12-21) | `["susplank","Suspended plank (feet in straps)","core","gym",3,"20-30 s",60,null,"Feet in the straps just off the floor, elbows under shoulders, body in one line. Stop when your hips sag. Core control for balance.","strength"]` | Strap core work beat floor core work for balance in young elite surfers | 2026-12-21 #2 |
+| Proposed | `["dip","Parallel bar dips","upperPush","gym",3,"5-8",90,null,"Lower until your upper arms are level with the floor, no deeper, then press up. Skip if it hurts the front of your shoulder.","strength"]`. Nolan to decide, as deep dips can bother sore shoulders | Half of the pull-up and dip programme that improved paddling | 2026-12-21 #1 |
+| Dropped | `fastsq` (fast-up chair squat) | Same as `chairstand` (PR #2) | 2026-12-18 #3 |
+
+## Cues
+
+| Status | Change | Source |
+|---|---|---|
+| Done (PR #3) | `paddlepull` → "Lie face down, alternate arms. Long reach, early catch, pull through to the hip." | 2026-12-18 #2 |
+| Done (PR #4) | `ankle` → "Drive the knee past the toes, heel down. Bendy ankles mean softer landings." | 2026-12-19 #1 |
+| Done (PR #5) | `tspine` → "Turn through the upper back, hips stay still. Better turns and a longer paddle reach." | 2026-12-20 #4 |
+| Proposed | `swimmer`: add "reach long in front before the sweep" | 2026-12-18 #2 |
+| Done (PR research/2026-12-21) | `pullup` → "Full hang to chin over bar. Once every set of 8 is easy, add a little weight. Paddle power." | 2026-12-16 #1, 2026-12-21 #1 |
+| Proposed | `pushup` for beginners and kids: slow, strong reps before explosive versions | 2026-12-16 #3 |
+| Proposed | `paddlepull` / `swimmer`: "chest down, low arm recovery" (Sheppard 2013, via the 2026 biomechanics review) | 2026-12-19 #1 |
+| Done (PR research/2026-12-21) | `backsq` → "Brace, sit deep, drive up fast. Finish with about 2 good reps left in you." | 2026-12-21 #3 |
+| Proposed | `trapdl`: same "about 2 good reps left" wording. Held back because it would conflict with PR #3 | 2026-12-21 #3 |
+| Proposed | `kbswing`: 4 × 12 → 4 × 6 with a heavier bell for power, or move it to conditioning as it is. ACSM power range is up to about 24 total reps | 2026-12-21 #3 |
+| Proposed | Default plan push-ups "max" → "stop 2 short of max" | 2026-12-21 #3 |
+
+## Sessions, plan builder and templates
+
+| Status | Change | Source |
+|---|---|---|
+| Proposed | "Before you paddle out" warm-up card based on the SMI Level 1 routine (about 8 min) | 2026-12-16 #6 |
+| Proposed | Water sessions: a "paddle intervals" card, e.g. 10 × 15 m sprints every 40 s, or 4–6 × 30 s hard with equal rest | 2026-12-17 #1 |
+| Proposed | Every `upper` and `size` session includes one shoulder-health exercise (`facepull`, `bander` or `ytw`) | 2026-12-16 #1–2, 2026-12-18 #1 |
+| Proposed | Gate `boxjump`, `broad` and `bounds` behind `dropstick` for beginners (landings first) | 2026-12-18, 2026-12-19 #1 |
+| Partly done (PR #2) | 60+: prefer low-impact power (`chairstand`) over `broad`/`bounds` at first, then progress. Still to do in `buildPlan` | 2026-12-16 #5, 2026-12-17 #3 |
+| Proposed | 45–59 and 60+: add a low-impact power exercise to the boost list, not only mobility | 2026-12-18 #3 |
+| Proposed | 45–59: also boost `balance` (Australia 2026: balance, mobility and coordination 3+ days a week for all adults). 60+ already done in PR #1 | 2026-12-19 #4 |
+| Proposed | Surf-day timing tip on power days: "Do jumps, sprints and throws fresh, before you surf or on a non-surf day. After a long surf, swap to mobility or easy strength." Could later become a "surfed 2 h+ today" toggle that swaps power slots for mobility | 2026-12-19 #2 |
+| Proposed | Warm-up card tip on surf days: "Warm up in your wetsuit, finish with 3 fast pop-ups, and go. Been standing around? Redo a minute or two." | 2026-12-21 #4 |
+| Proposed | Teens: 10–15 min of balance, landing and strength drills 2–3 times a week as part of the warm-up (`slbalance`, `dropstick`, `copen`) | 2026-12-21 #4 |
+
+## Age, health and injury notes
+
+| Status | Note | Source |
+|---|---|---|
+| Done (PR #1) | 60+ users get `balance` in their boost list | 2026-12-16 #5 |
+| Proposed | Shoulder pain: if paddling hurts for more than a couple of weeks, see a physio. No diagnosis in the app | 2026-12-16 #2 |
+| Proposed | Earplugs for regular and cold-water surfers (surfer's ear) | 2026-12-17 #2 |
+| Proposed | Kids and teens: keep 2–3 strength days a week even in heavy surf seasons. Technique before load | 2026-12-17 #4 |
+| Proposed | Optional self-test: CKCUEST (touches in 15 s). Fewer than 21 is poor | 2026-12-17 #2 |
+| Proposed | Rest-day tip: "For a normal 1–2 h surf, drink before and after. Take water for long sessions, comp days and hot days." | 2026-12-18 #5 |
+| Proposed | Breath-hold safety note, and never add in-water breath-hold drills: "Never practise breath holds in water alone, never hyperventilate first, don't make it a game. Not for kids or most recreational surfers without a qualified coach." | 2026-12-19 #3 |
+| Proposed | Rest-day sleep tip, by age: adults "Aim for 7–9 h (7–8 h if 65+), same bed and wake times." Ages 14–17: "8–10 h." Ages 5–13: "9–11 h." (NZ youth guidance now checked) | 2026-12-19 #4, 2026-12-20 #6 |
+| Proposed (low priority) | 45+ info note: "Creatine with strength training can help older adults keep strength. Check with your doctor first." Adults only | 2026-12-19 #5 |
+| Proposed | Beginner safety note (show to Beginner profiles and on the first surf log): "First few surfs: keep them short with breaks. If your back starts aching while you paddle or sit arched on the board, come in and rest. If your legs go numb, tingly or weak, get urgent medical help (111)." Rare but serious (surfer's myelopathy) | 2026-12-20 #1 |
+| Proposed | Wipeout tip: "When you fall, cover your head with your arms as you come up and get clear of your board. In NZ, your own board is the thing surfers most often get hit by." | 2026-12-20 #2 |
+| Proposed | Sun tip for surf days: "SPF 50 20 min before and every 2 h, a long-sleeved rash vest or wetsuit, sunnies on the beach, avoid 11am–4pm in summer when you can, and get a yearly skin check." | 2026-12-20 #5 |
+| Proposed | Ice bath tip for "Build muscle" users: "Skip the ice bath straight after lifting. It may slow muscle gain." Not about surfing in cold water | 2026-12-21 #5 |
+| Proposed | Hide the "Get leaner" goal for Under 13 and 13 to 17, and point them to "General fitness" | 2026-12-21 #6 |
