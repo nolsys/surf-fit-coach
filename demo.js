@@ -65,6 +65,7 @@ export const DEMOS = {
 
 // Which demo each exercise uses
 const BY_ID = {
+  susplank: "plank",
   goblet: "goblet", backsq: "backsq", squat: "backsq", bwsquat: "squat", bandsq: "squat", jumpsq: "jump", broad: "jump", bounds: "jump", skater: "jump", boxjump: "boxjump",
   splitsq: "lunge", lunge: "lunge", rdl: "hinge", trapdl: "trapdl", sldl: "sldl", kbswing: "swing", pushup: "pushup", expush: "expush", dbpress: "press", incline: "press", bandpress: "bandpress",
   pullup: "pullup", pullup2: "pullup", latpd: "pullup", dbrow: "row", row: "row", bandrow: "bandrow", invrow: "bandrow", facepull: "facepull", lateral: "raise", popup: "popup", popupburpee: "popup",
