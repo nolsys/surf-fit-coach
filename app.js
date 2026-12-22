@@ -182,15 +182,8 @@ function buildPlan(p) {
   for (const k in GEAR) if (g.includes(k)) eq.add(GEAR[k]);
   const young = p.age === "Under 13", teen = p.age === "13 to 17", older = p.age === "60+" || p.age === "45 to 59";
   if (young) { const pool = eq.has("pool"); eq.clear(); eq.add("body"); eq.add("bands"); if (pool) eq.add("pool"); }
-  const goals = new Set(p.goals || []), imp = new Set(p.improve || []);
-  const boost = [];
-  if (goals.has("Faster pop-up") || imp.has("Pop-up")) boost.push("popup");
-  if (goals.has("More paddle power") || imp.has("Paddling and fitness in the water") || imp.has("Duck diving")) boost.push("paddle");
-  if (goals.has("Stronger turns") || ["Top turn and snaps", "Cutbacks", "Re-entries", "Backhand surfing"].some(x => imp.has(x))) boost.push("rotation");
-  if (goals.has("Explosive power") || imp.has("Airs")) boost.push("lowerPower");
-  if (imp.has("Bottom turn")) boost.push("lowerStrength");
-  if (goals.has("Longboard style") || imp.has("Longboard footwork and noseriding") || imp.has("Tube riding")) boost.push("balance");
-  if (goals.has("Stay injury-free") || older) boost.push("mobility");
+  const goals = new Set(p.goals || []), boost = pickBoosts(p);
+  if (older && !boost.includes("mobility")) boost.push("mobility");
   if (!(p.focus === "Just getting super fit")) boost.push(...breakBoost(p));
   const wk = (p.weak || "").toLowerCase();
   if (/breath|cardio|fitness|puff|stamina|engine/.test(wk)) boost.unshift("conditioning");
@@ -417,6 +410,28 @@ const SURF = store.get("sfc-surf", []);
 const savePath = () => store.set("sfc-path", PATH);
 const modById = id => SK.find(x => x.id === id) || CP.find(x => x.id === id);
 const isSkill = id => SK.some(x => x.id === id);
+// What the goals and surf skills picked at the start add to the plan (also shown on Today, so the picks visibly shape it)
+function pickBoosts(p) {
+  const goals = new Set((p || {}).goals || []), imp = new Set(fitOnly(p) ? [] : (p || {}).improve || []), boost = [];
+  if (goals.has("Faster pop-up") || imp.has("Pop-up")) boost.push("popup");
+  if (goals.has("More paddle power") || imp.has("Paddling and fitness in the water") || imp.has("Duck diving")) boost.push("paddle");
+  if (goals.has("Stronger turns") || ["Top turn and snaps", "Cutbacks", "Re-entries", "Backhand surfing"].some(x => imp.has(x))) boost.push("rotation");
+  if (goals.has("Explosive power") || imp.has("Airs")) boost.push("lowerPower");
+  if (imp.has("Bottom turn")) boost.push("lowerStrength");
+  if (goals.has("Longboard style") || imp.has("Longboard footwork and noseriding") || imp.has("Tube riding")) boost.push("balance");
+  if (goals.has("Stay injury-free")) boost.push("mobility");
+  return boost;
+}
+const BOOST_WORDS = { popup: "pop-up speed", paddle: "paddle power", rotation: "turning strength", lowerPower: "explosive leg power", lowerStrength: "leg strength", balance: "balance and footwork", mobility: "mobility" };
+function goalsCard() {
+  if (!profile) return "";
+  const picks = [...(profile.goals || []), ...(fitOnly(profile) ? [] : profile.improve || [])];
+  if (!picks.length) return "";
+  const extra = pickBoosts(profile).map(k => BOOST_WORDS[k]).filter(Boolean), work = fitOnly(profile) ? [] : PATH.work.map(modById).filter(Boolean);
+  return `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>Built around your goals</h3><button class="olink" id="editgoals" style="margin:0">Change</button></div>
+    <div class="otags" style="margin-top:8px">${picks.slice(0, 8).map(x => `<span class="otag on">${esc(x)}</span>`).join("")}${picks.length > 8 ? `<span class="otag">+${picks.length - 8} more</span>` : ""}</div>
+    <div class="muted" style="margin-top:10px">${extra.length ? `Your workouts add extra ${esc(extra.slice(0, 3).join(", "))} work.` : "Your workouts are balanced across strength, power and engine."}${work.length ? ` Your Pathway is working on ${esc(work.map(m => m.n).join(", "))}.` : ""}</div></div>`;
+}
 // Starting grade for each Skills module from the setup self-rating ("Every time" counts)
 function seedLevels(p) {
   const r = (p || {}).skills || {}, ok = i => (+r[SKILLS[i]?.[0]] || 0) >= 2, out = {};
@@ -954,6 +969,7 @@ function renderToday() {
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
   <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">Week ${cycleWeek()} ${CYCLE[cycleWeek() - 1][0]} · ${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${!p.rest ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="breathbtn">🌬 Breathwork</button><button class="btn ghost" id="paddlebtn">🏄 Paddle speed</button></div>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
   if (profile) h += cycleBar();
+  h += goalsCard();
   h += surfWeekCard();
   h += focusCard();
   h += spaceCard();
@@ -1613,19 +1629,44 @@ addEventListener("resize", () => demoState?.size());
 
 /* ---------------- Coach picker ---------------- */
 let pk = null;
+// Suggest the mentor that best fits the goals, level and skills picked on the first screen
+function suggestMentor(a) {
+  a = a || {}; const g = new Set(a.goals || []), imp = new Set(fitOnly(a) ? [] : a.improve || []), st = a.start, has = (...x) => x.filter(y => g.has(y) || imp.has(y)),
+    PH = { "Get super fit": "getting super fit", "Build muscle": "building muscle", "Get leaner": "getting leaner", "Top turn and snaps": "top turns and snaps" }, say2 = x => x.slice(0, 2).map(y => (PH[y] || y).toLowerCase()).join(" and ");
+  const opts = [];
+  if (fitOnly(a)) {
+    const hard = has("Get super fit", "Build muscle", "Explosive power", "Cardio and endurance", "Get leaner");
+    if (has("Stay injury-free").length && !hard.length) opts.push(["aroha", 6, "calm and steady, with lots of mobility and breathwork to keep you injury-free"]);
+    opts.push(["sarge", 5 + hard.length, `a no-excuses drill sergeant, made for ${hard.length ? say2(hard) : "getting fit fast"}`]);
+  }
+  const lb = has("Longboard style", "Longboard footwork and noseriding");
+  if (lb.length) opts.push(["dave", 8 + lb.length, "a longboarder himself, all about style, footwork and flow"]);
+  const comp = has("Compete better", "Heat strategy");
+  if (st === "I compete" || comp.length) opts.push(["tia", 7 + comp.length, st === "I compete" ? "a big-wave charger who tells it straight, which suits a competitor" : "a big-wave charger who tells it straight, great for heats and competing"]);
+  if (st === "New to surfing") opts.push(["kai", 7, "laid-back and keeps things simple while you learn the basics"]);
+  if (has("Stay injury-free").length && !fitOnly(a)) opts.push(["aroha", 5, "calm and grounded, with breathwork and mobility to keep you surfing injury-free"]);
+  const power = has("Explosive power", "Stronger turns", "Airs", "Top turn and snaps");
+  if (power.length && !fitOnly(a)) opts.push(["tia", 5 + power.length, `a big-wave charger who pushes you on ${say2(power)}`]);
+  if (!opts.length) opts.push(fitOnly(a) ? ["sarge", 1, "a no-excuses drill sergeant, made for getting fit fast"] : st === "Catching green waves" ? ["kai", 2, "laid-back and keeps things simple while you build your turns"] : ["tia", 1, "stoked, sharp-eyed and straight up about your surfing"]);
+  const [id, , why] = opts.sort((x, y) => y[1] - x[1])[0];
+  return { id, why };
+}
 function openPicker(first) {
-  pk = { id: coachSel?.id || "tia", look: { ...(coachSel?.look || {}) }, first: !!first };
-  $("picker").hidden = false; drawPicker();
+  const src = ob && !ob.edit ? ob.a : profile, sug = src && (src.start || (src.goals || []).length || (src.improve || []).length) ? suggestMentor(src) : null;
+  pk = { id: (first && sug && !coachSel) ? sug.id : coachSel?.id || sug?.id || "tia", look: { ...(coachSel?.look || {}) }, first: !!first, sug };
+  if (pk.id !== coachSel?.id) pk.look = {};
+  $("picker").hidden = false; $("picker").scrollTop = 0; drawPicker();
 }
 function drawPicker() {
   const c = coachById(pk.id), look = { ...(c.look || {}), ...pk.look };
   const sw = (k, vals) => `<div class="prow"><span>${{ hairColour: "Hair colour", skin: "Skin", suit: "Wetsuit" }[k]}</span><div class="sws">${vals.map(v => `<button class="sw" data-k="${k}" data-v="${v}" aria-label="${k} ${v}" aria-pressed="${look[k] === v}" style="background:${v}"></button>`).join("")}</div></div>`;
   const ch = (k, vals, label) => `<div class="prow"><span>${label}</span><div class="sws">${vals.map(v => `<button class="pchip" data-k="${k}" data-v="${v}" aria-pressed="${look[k] === v}">${v}</button>`).join("")}</div></div>`;
   $("picker").innerHTML = `<div class="pin"><div class="okicker">Wayfinder</div><h2>${pk.first ? "Pick your mentor." : "Your mentor."}</h2><p class="muted">They watch every rep, call your cues and cheer you on. Swap any time.</p>
+    ${pk.sug ? `<div class="pmatch"><b>Best match for you: ${esc(coachById(pk.sug.id).name)}</b>${esc(coachById(pk.sug.id).name.split(" ").pop())} is ${esc(pk.sug.why)}.${pk.id !== pk.sug.id ? ` <button class="olink" data-coach="${pk.sug.id}" style="margin:0;display:inline">Pick ${esc(coachById(pk.sug.id).name)}</button>` : ""}</div>` : ""}
     <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><div class="tag">${esc(c.tag)}</div><p>${esc(c.desc)}</p><button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button></div></div>
     ${c.photos ? (c.photos.length > 1 ? `<div class="card"><div class="prow"><span>Look</span><div class="sws">${c.photos.map((p, i) => `<button class="sw" data-k="photo" data-v="${i}" aria-pressed="${+(look.photo || 0) === i}" style="width:56px;height:56px;background:url(${p}) ${(c.photoPos || [])[i] || "center"}/cover"></button>`).join("")}</div></div></div>` : "") : c.custom ? `<div class="card">${ch("hair", LOOK_OPTIONS.hair, "Hair")}${sw("hairColour", LOOK_OPTIONS.hairColour)}${sw("skin", LOOK_OPTIONS.skin)}${ch("build", LOOK_OPTIONS.build, "Build")}${sw("suit", LOOK_OPTIONS.suit)}</div>` : ""}
-    <div class="pgrid">${COACHES.map(x => `<button class="pcard" data-coach="${x.id}" aria-pressed="${x.id === pk.id}"><span class="cav">${avatar(x, x.id === pk.id ? look : null)}</span><b>${esc(x.name)}</b><span class="muted">${esc(x.tag)}</span></button>`).join("")}</div>
-    <div class="row" style="position:sticky;bottom:0;background:var(--bg);padding:12px 0"><button class="btn coral" id="psave">Train with ${esc(c.name)}</button>${pk.first ? "" : `<button class="btn ghost" id="pclose">Cancel</button>`}</div></div>`;
+    <div class="pgrid">${COACHES.map(x => `<button class="pcard" data-coach="${x.id}" aria-pressed="${x.id === pk.id}"><span class="cav">${avatar(x, x.id === pk.id ? look : null)}</span><b>${esc(x.name)}</b><span class="muted">${esc(x.tag)}</span>${pk.sug?.id === x.id ? `<span class="pbadge">Match</span>` : ""}</button>`).join("")}</div>
+    <div class="row" style="position:sticky;bottom:0;background:var(--bg);padding:12px 0"><button class="btn coral" id="psave">Train with ${esc(c.name)}</button>${pk.first ? (ob ? `<button class="btn ghost" id="pback">Back</button>` : "") : `<button class="btn ghost" id="pclose">Cancel</button>`}</div></div>`;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("#picker button"); if (!b || !pk) return;
@@ -1633,8 +1674,9 @@ document.addEventListener("click", e => {
   if (b.dataset.k) { pk.look[b.dataset.k] = b.dataset.v; drawPicker(); return; }
   if (b.id === "phear" && hasClips(["intro"], pk.id)) { playKeys(["intro"], pk.id); return; }
   if (b.id === "phear") { const keep = coachSel; coachSel = { id: pk.id, look: pk.look }; _voice = null; say(line(C(), "intro"), true); coachSel = keep; _voice = null; return; }
-  if (b.id === "psave") { const first = pk.first; coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); if (first && !profile) { ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; $("onb").hidden = false; drawOnb(); } say((profile?.name ? `Kia ora ${profile.name}. ` : "") + line(C(), "intro"), true); return; }
+  if (b.id === "psave") { const first = pk.first; coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); if (first && !profile) { if (!ob || ob.edit) ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; else { ob.step = 1; while (skipQ(ob.step)) ob.step++; } $("onb").hidden = false; $("onb").scrollTop = 0; drawOnb(); } say((profile?.name ? `Kia ora ${profile.name}. ` : "") + line(C(), "intro"), true); return; }
   if (b.id === "pclose") { $("picker").hidden = true; pk = null; }
+  if (b.id === "pback") { $("picker").hidden = true; pk = null; if (ob) { ob.step = 0; $("onb").hidden = false; drawOnb(); } }
 });
 
 /* ---------------- Replay: your set played back with the correct position drawn over it ---------------- */
@@ -1737,12 +1779,16 @@ const COMP_LEVEL = [null, null, "Competition surfer", "QS surfer", "Challenger S
 const RATE = ["Not yet", "Sometimes", "Every time"];
 function skillLevel(r) { r = r || {}; const avg = lv => { const s = SKILLS.filter(x => x[1] === lv); return s.reduce((t, x) => t + (+r[x[0]] || 0), 0) / s.length; }; return avg(2) >= 1.4 && avg(1) >= 1.6 ? 2 : avg(1) >= 1 && avg(0) >= 1.5 ? 1 : 0; }
 function skillLevelOld(ticks) { const t = new Set(ticks || []); const has = lv => SKILLS.filter(s => s[1] === lv).every(s => t.has(s[0])); const most = lv => SKILLS.filter(s => s[1] === lv).filter(s => t.has(s[0])).length >= Math.ceil(SKILLS.filter(s => s[1] === lv).length * 0.7); return most(2) && has(1) ? 2 : most(1) ? 1 : 0; }
+// The first screen: goals, level and surf skills together, before the mentor, so the mentor can be matched to them
+const GOAL_OPTS = ["More paddle power", "Faster pop-up", "Stronger turns", "Explosive power", "Get leaner", "Build muscle", "Stay injury-free", "Compete better", "Longboard style", "General fitness", "Cardio and endurance", "Get super fit"];
+const IMPROVE_OPTS = ["Paddling and fitness in the water", "Duck diving", "Wave selection and positioning", "Pop-up", "Bottom turn", "Top turn and snaps", "Cutbacks", "Floaters", "Re-entries", "Tube riding", "Airs", "Backhand surfing", "Longboard footwork and noseriding", "Heat strategy"];
+const START = ["New to surfing", "Catching green waves", "Surfing all over the wave", "I compete", "I don't surf, I just want to get fit"];
 const OQ = [
+  { k: "start", type: "start", title: "What do you want to work on?" },
   { k: "name", type: "text", title: "What should I call you?", ph: "Your first name" },
   { k: "age", type: "one", title: "How old are you?", opts: ["Under 13", "13 to 17", "18 to 29", "30 to 44", "45 to 59", "60+"] },
-  { k: "focus", type: "one", title: "What are you training for?", opts: ["Better surfing", "Surfing and all-round fitness", "Just getting super fit"], note: "Pick 'Just getting super fit' if you're not chasing surf skills. Your plan becomes pure fitness: strength, engine and conditioning." },
+  { k: "focus", surf: true, type: "one", title: "What are you training for?", opts: ["Better surfing", "Surfing and all-round fitness", "Just getting super fit"], note: "Pick 'Just getting super fit' if you're not chasing surf skills. Your plan becomes pure fitness: strength, engine and conditioning." },
   { k: "skills", surf: true, type: "rate", title: "How often can you do these?", opts: SKILLS.map(s => s[0]), note: "Be honest. This sets your level and your skill pathway." },
-  { k: "improve", surf: true, type: "many", title: "Which surf skills do you most want to improve?", opts: ["Paddling and fitness in the water", "Duck diving", "Wave selection and positioning", "Pop-up", "Bottom turn", "Top turn and snaps", "Cutbacks", "Floaters", "Re-entries", "Tube riding", "Airs", "Backhand surfing", "Longboard footwork and noseriding", "Heat strategy"], note: "Pick your top two or three. Your plan and drills will lean towards them." },
   { k: "comp", surf: true, type: "one", title: "Do you compete?", opts: COMP },
   { k: "board", surf: true, type: "many", title: "What do you usually ride?", opts: ["Soft-top / foamie", "Longboard (9ft+)", "Mid-length or funboard", "Shortboard", "Fish or twin fin", "Step-up or gun", "Bodyboard"], note: "Pick all that you ride. It shapes your drills, like footwork for longboards or power for shortboards." },
   { k: "breaks", surf: true, type: "text", title: "Where do you usually surf?", ph: "e.g. Sumner, Taylors Mistake, New Brighton", note: "Your home breaks help your mentor match training and tips to the waves you ride." },
@@ -1750,7 +1796,6 @@ const OQ = [
   { k: "goalbreak", surf: true, type: "text", title: "Which wave do you want to surf well next?", ph: "e.g. Taylors Mistake, Mangamaunu, Blaketown", note: "Optional. Your training builds a bridge from the waves you surf now to this one." },
   { k: "weight", type: "number", title: "What do you weigh?", ph: "kg", note: "Used to set your starting weights and track progress. You can skip this." },
   { k: "body", type: "one", title: "Which is closest to your build?", opts: ["Lean and light", "Athletic", "Solid and strong", "Carrying a bit extra"] },
-  { k: "goals", type: "many", title: "What do you want from training?", opts: ["More paddle power", "Faster pop-up", "Stronger turns", "Explosive power", "Get leaner", "Build muscle", "Stay injury-free", "Compete better", "Longboard style", "General fitness", "Cardio and endurance", "Get super fit"] },
   { k: "gear", type: "many", title: "What have you got to train with?", opts: ["Full gym", "Dumbbells or kettlebells", "Resistance bands", "Pull-up bar", "Medicine ball", "Rower, bike or ski erg", "Box, bench or step", "Pool or ocean swims", "Just my body"], note: "Tick everything you can use. Your workouts only use this gear." },
   { k: "photos", type: "photos", title: "Show me your gear and space.", note: "Snap your equipment and where you train, so your mentor can fit exercises to what you've got. You can skip this." },
   { k: "days", type: "one", title: "How many days a week can you train?", opts: ["1", "2", "3", "4", "5", "6", "7"], grid: true },
@@ -1799,7 +1844,7 @@ const fitOnly = a => (a || {}).focus === "Just getting super fit";
 const skipQ = i => OQ[i] && ((OQ[i].surf && fitOnly(ob.a)) || (ob.edit && !ob.edit.includes(OQ[i].k)));
 const isLastQ = () => { let i = ob.step + 1; while (skipQ(i)) i++; return i >= OQ.length; };
 function openEdit() { ob = { edit: ["gear", "photos", "days", "length"], a: JSON.parse(JSON.stringify(profile || {})), step: 0 }; while (skipQ(ob.step)) ob.step++; $("onb").hidden = false; drawOnb(); }
-function closeEdit(save) { if (save) { profile = { ...profile, ...ob.a }; store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); } $("onb").hidden = true; ob = null; render(); }
+function closeEdit(save) { if (save) { profile = { ...ob.a }; store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); } $("onb").hidden = true; ob = null; render(); }
 function openOnb() { ob = { step: -1, a: { goals: [], gear: [] } }; $("onb").hidden = false; drawOnb(); }
 function drawOnb() {
   const el = $("onb");
@@ -1815,6 +1860,7 @@ function drawOnb() {
     return;
   }
   const q = OQ[ob.step], v = ob.a[q.k];
+  if (q.type === "start") return drawStart();
   const bar = `<div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div>`;
   let body = "";
   if (q.type === "rate") body = `<div class="rates">${q.opts.map((o, i) => `<div class="rrow"><div class="rlab">${esc(o)}</div><div class="rseg">${RATE.map((r, j) => `<button class="rbtn" data-i="${i}" data-r="${j}" aria-pressed="${(v || {})[o] === j}">${r}</button>`).join("")}</div></div>`).join("")}</div>`;
@@ -1826,6 +1872,18 @@ function drawOnb() {
   el.innerHTML = `<div class="oq">${bar}<button class="olink oback" id="oback">Back</button><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)} asks</span></div><h2 class="oqt">${esc(q.title)}</h2>${body}
     <button class="btn coral obig" id="onext">${isLastQ() ? (ob.edit ? "Update my plan" : "Build my plan") : (q.type === "number" || q.type === "photos") && !(v && v.length) ? "Skip for now" : "Next"}</button></div>`;
 }
+function drawStart() {
+  const a = ob.a, fit = fitOnly(a), surfs = a.start && !fit;
+  const tags = (key, opts) => `<div class="otags">${opts.map(o => `<button class="otag" data-sk="${key}" data-v="${esc(o)}" aria-pressed="${(a[key] || []).includes(o)}">${esc(o)}</button>`).join("")}</div>`;
+  const ready = !!a.start;
+  $("onb").innerHTML = `<div class="oq"><div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div><button class="olink oback" id="oback">${ob.edit ? "Cancel" : "Back"}</button>
+    <div class="okicker" style="margin-top:14px">Wayfinder</div><h2 class="oqt" style="margin-top:6px">${esc(OQ[0].title)}</h2>
+    <p class="muted" style="margin-top:-6px">Tap everything that fits. ${ob.edit ? "Your plan updates to match." : "Your mentor, plan and drills are built from this."}</p>
+    <div class="osec">Fitness goals</div>${tags("goals", GOAL_OPTS)}
+    <div class="osec">Your surfing right now</div><div class="oopts">${START.map(o => `<button class="oopt" data-sk="start" data-v="${esc(o)}" aria-pressed="${a.start === o}">${esc(o)}</button>`).join("")}</div>
+    ${fit ? "" : `<div class="osec">Surf skills you want to improve</div>${tags("improve", IMPROVE_OPTS)}<p class="muted">Your top two or three are plenty. Your plan and drills lean towards them.</p>`}
+    <button class="btn coral obig" id="onext"${ready ? "" : " disabled"}>${ready ? (ob.edit ? "Update my plan" : surfs || fit ? "Next: meet your mentor" : "Next") : "Pick where your surfing is at"}</button></div>`;
+}
 function showSummary() {
   const p = profile, sk = p.skills || {}, next = SKILLS.filter(s => (+sk[s[0]] || 0) < 2).sort((x, y) => x[1] - y[1] || (+sk[x[0]] || 0) - (+sk[y[0]] || 0)).slice(0, 3);
   $("onb").hidden = false;
@@ -1833,7 +1891,7 @@ function showSummary() {
     <h2 class="oqt">${p.name ? esc(p.name) + ", here's" : "Here's"} your starting point.</h2>
     ${fitOnly(p) ? `<div class="card"><div class="muted">Your focus</div><div class="big" style="font-size:34px">Get super fit</div><p style="margin:8px 0 0">Strength, power and a big engine. You can add surf skills any time.</p></div>` : `<div class="card"><div class="muted">Surf level</div><div class="big" style="font-size:34px">${esc(p.level)}</div>${p.level !== p.skillLevel ? `<div class="muted">Skills: ${esc(p.skillLevel)}</div>` : ""}${p.age === "13 to 17" ? `<div class="muted">For school surfing, that's around NCEA ${esc(p.ncea)}</div>` : ""}
       ${next.length ? `<p style="margin:10px 0 4px"><b>Next skills to unlock</b></p><ul style="margin:0;padding-left:18px">${next.map(s => `<li>${esc(s[0])}</li>`).join("")}</ul>` : `<p>You've ticked every skill on the pathway. Now it's about sharpening it under pressure: heat strategy, wave selection and power.</p>`}</div>`}
-    ${(p.improve || []).length ? `<div class="card"><div class="muted">Working on</div><p style="margin:6px 0 0">${esc(p.improve.join(", "))}</p></div>` : ""}<div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${p.length ? ", " + esc(p.length) + " a session" : ""}${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase().replace("get super fit", "getting super fit").replace("get leaner", "getting leaner")) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}${(p.board || []).length ? " Rides: " + esc(p.board.join(", ").toLowerCase()) + "." : ""}${p.breaks ? " Home breaks: " + esc(p.breaks) + "." : ""}</p></div>
+    ${!fitOnly(p) && (p.improve || []).length ? `<div class="card"><div class="muted">Working on</div><p style="margin:6px 0 0">${esc(p.improve.join(", "))}</p></div>` : ""}<div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${p.length ? ", " + esc(p.length) + " a session" : ""}${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase().replace("get super fit", "getting super fit").replace("get leaner", "getting leaner")) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}${(p.board || []).length ? " Rides: " + esc(p.board.join(", ").toLowerCase()) + "." : ""}${p.breaks ? " Home breaks: " + esc(p.breaks) + "." : ""}</p></div>
     <button class="btn coral obig" id="odone">Start training with ${esc(C().name)}</button></div>`;
   ob = { step: OQ.length, a: {} };
   say(line(C(), "go"), true);
@@ -1846,6 +1904,7 @@ document.addEventListener("change", e => {
 function obNext() {
   const q = OQ[ob.step];
   if (q && (q.type === "text" || q.type === "number")) ob.a[q.k] = ($("oval")?.value || "").trim();
+  if (OQ[ob.step]?.type === "start" && !ob.edit && !profile) { $("onb").hidden = true; openPicker(true); return; }
   ob.step++;
   while (skipQ(ob.step)) ob.step++;
   if (ob.edit && ob.step >= OQ.length) { closeEdit(true); return; }
@@ -1859,16 +1918,24 @@ function obNext() {
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("#onb button"); if (!b || !ob) return;
-  if (b.id === "ostart") { $("onb").hidden = true; ob = null; openPicker(true); return; }
+  if (b.id === "ostart") { ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; $("onb").scrollTop = 0; drawOnb(); return; }
   if (b.id === "odone") { $("onb").hidden = true; ob = null; PLAN = buildPlan(profile); applyPaddleDay(); if (acct.enabled() && !acctUser) openAcct("save", () => render()); else render(); return; }
   if (b.id === "ologin") { if (acct.enabled()) { ob = null; openAcct("login"); } else b.textContent = "Accounts are coming soon. Get started for now."; return; }
+  if (b.id === "oback" && ob.edit && OQ[ob.step]?.type === "start" && ob.edit.length === 1) { closeEdit(false); return; }
   if (b.id === "oback" && ob.edit) { let i = ob.step - 1; while (i >= 0 && skipQ(i)) i--; if (i < 0) closeEdit(false); else { ob.step = i; drawOnb(); } return; }
   if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else { ob.step--; while (ob.step > 0 && skipQ(ob.step)) ob.step--; } drawOnb(); return; }
   if (b.id === "onext") { obNext(); return; }
   const q = OQ[ob.step];
+  if (b.dataset.sk) {
+    const k = b.dataset.sk, v = b.dataset.v, el = $("onb"), st = el.scrollTop;
+    if (k === "start") { ob.a.start = v; if (v === START[4]) ob.a.focus = "Just getting super fit"; else if (fitOnly(ob.a)) { if (ob.edit) ob.a.focus = "Surfing and all-round fitness"; else delete ob.a.focus; } }
+    else { const s = new Set(ob.a[k] || []); s.has(v) ? s.delete(v) : s.add(v); ob.a[k] = [...s]; }
+    drawOnb(); el.scrollTop = st; return;
+  }
   if (b.classList.contains("rbtn")) { const o = q.opts[+b.dataset.i]; ob.a.skills = { ...(ob.a.skills && !Array.isArray(ob.a.skills) ? ob.a.skills : {}), [o]: +b.dataset.r }; const y = window.scrollY, el = $("onb"), st = el.scrollTop; drawOnb(); el.scrollTop = st; return; }
   if (b.classList.contains("ochip")) { const i = $("oval"); i.value = b.dataset.v; return; }
   if (b.classList.contains("oopt")) {
+    if (q.type === "start") return;
     if (q.type === "many") { const s = new Set(ob.a[q.k] || []); s.has(b.dataset.v) ? s.delete(b.dataset.v) : s.add(b.dataset.v); ob.a[q.k] = [...s]; drawOnb(); }
     else { ob.a[q.k] = b.dataset.v; drawOnb(); setTimeout(obNext, 180); }
   }
@@ -1879,6 +1946,7 @@ if (profile) { PLAN = buildPlan(profile); applyPaddleDay(); render(); }
 if (!coachSel) openOnb(); else if (!profile) { ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; $("onb").hidden = false; drawOnb(); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
-document.addEventListener("click", e => { if (e.target.closest("#editplan")) openEdit(); if (e.target.closest("#acctbtn")) openAcct("save"); });
+function openGoalsEdit() { ob = { edit: ["start"], a: JSON.parse(JSON.stringify(profile || {})), step: 0 }; $("onb").hidden = false; $("onb").scrollTop = 0; drawOnb(); }
+document.addEventListener("click", e => { if (e.target.closest("#editgoals")) openGoalsEdit(); if (e.target.closest("#editplan")) openEdit(); if (e.target.closest("#acctbtn")) openAcct("save"); });
 
 if (acct.enabled()) acct.currentUser().then(async u => { acctUser = u; if (u && await syncAfterSignIn()) return; if (profile) render(); }).catch(() => {});
