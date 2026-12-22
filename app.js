@@ -81,7 +81,7 @@ let PLAN = [
   { d: "Fri", name: "Upper size", ex: [
     ["pullup2", "Pull-ups or lat pulldown", 4, "8-12", 75, null, "Slow on the way down."],
     ["incline", "Incline dumbbell press", 4, "8-12", 75, null, "Upper chest."],
-    ["pushup", "Push-ups to finish", 3, "max", 60, "pushup", "Straight body line."],
+    ["pushup", "Push-ups to finish", 3, "2 short of max", 60, "pushup", "Straight body line. Stop when you have about 2 good reps left."],
     ["lateral", "Lateral raises", 3, "12-15", 45, null, "Light, strict."]] },
   { d: "Sat", name: "Long surf", rest: true, ex: [] },
   { d: "Sun", name: "Full rest", rest: true, ex: [] }
@@ -125,6 +125,7 @@ const LIB = [
  ["superman","Superman holds","paddle","body",3,"20 s",30,null,"Chest, arms and legs off the floor. This is your paddle position, so own it.","strength"],
  ["cobra","Cobra lifts","paddle","body",3,"12",30,null,"Hands by your ribs, lift the chest with your back, not your arms. Keeps your chest up when you paddle.","strength"],
  ["ytw","Prone Y-T-W raises","paddle","db",3,"8 each",45,null,"Face down on an incline bench, light weights, thumbs up. Shoulders that last.","strength"],
+ ["isoER","Side-lying external rotation (light dumbbell)","paddle","db",3,"12/side",45,null,"Lie on your side, elbow on your hip with a towel under it. Rotate the weight up slow, lower slower. Balances the paddling muscles.","strength"],
  ["skierg","Ski erg or row: 20 on, 10 off","paddle","cardio",1,"8 rounds",60,null,"20 s flat out, 10 s easy. Short and hard, like sprinting for a set wave.","power"],
  ["swimsprint","Freestyle sprints","paddle","pool",8,"25 m",30,null,"Flat out for 25 m, rest, go again. High elbow, long reach.","power"],
  ["paddleswim","Swim with hand paddles","paddle","pool",4,"100 m",45,null,"Hand paddles add pull. Long, smooth strokes.","strength"],
@@ -143,6 +144,7 @@ const LIB = [
  ["calf","Single-leg calf raises","balance","body",3,"12/side",45,null,"Full stretch, pause at the top. Ankle strength.","strength"],
  ["ankle","Knee-to-wall ankle mobility","mobility","body",2,"10/side",30,null,"Drive the knee past the toes, heel down.","strength"],
  ["hipopen","90/90 hip switches","mobility","body",2,"8/side",30,null,"Open hips for low stances.","strength"],
+ ["pecstretch","Doorway pec stretch","mobility","body",2,"30 s/side",20,null,"Forearm on the door frame, elbow at shoulder height, step through gently. Opens the chest after paddling. Ease off if it pinches.","strength"],
  ["tspine","Thoracic rotations","mobility","body",2,"10/side",30,null,"Rotation for turns and paddling.","strength"],
  ["circuit","Finisher: swings, burpees, mountain climbers","conditioning","body",1,"10 min",60,null,"40 s on, 20 s off.","power"],
  ["burpee","Burpees","conditioning","body",4,"10",45,null,"Chest to floor, jump at the top.","power"],
