@@ -1,8 +1,9 @@
 // Surf Fit Coach — plan, logging and live camera form coaching for surfers.
 import { COACHES, LOOK_OPTIONS, coachById, line, avatar } from "./coaches.js";
 import { DEMOS, demoFor, drawDemo, poseAt } from "./demo.js";
-import * as acct from "./account.js?v=3";
+import * as acct from "./account.js?v=4";
 import { LV, SRC, SK, CP, LEVELTXT, TAGS, BREAKS, REGION_WORDS } from "./pathway.js";
+import { analyse, feedback, metricsText, measure, FIX } from "./clips.js?v=1";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
 const $ = id => document.getElementById(id);
@@ -214,6 +215,15 @@ function buildPlan(p) {
     if (fit) { title = FITNAME[type]; slotsBase = slotsBase.map(c => SWAP[c] || c); }
     const slots = [...new Set([...[...new Set(boost)].slice(0, 3), ...slotsBase])].concat(slotsBase).slice(0, 40);
     const used = new Set(), ex = type === "paddle" && !fit ? paddleSession(p) : [];
+    // Clip focus: up to 2 exercises from a clip review lead each session until it ends
+    if (!(type === "paddle" && !fit) && p.clipFocus && p.clipFocus.until >= ymd(now)) {
+      const fids = p.clipFocus.ids.filter(i => LIBBY[i] && eq.has(LIBBY[i][3]) && !(p.space?.avoid || []).includes(i));
+      for (let k = 0; k < Math.min(2, fids.length); k++) {
+        const id = fids[(wi * 2 + k) % fids.length]; if (used.has(id)) continue; used.add(id);
+        let [, name, , , sets, reps, rest, live, cue] = LIBBY[id]; if (beginner || young) sets = Math.max(2, sets - 1);
+        ex.push([id, name, sets, reps, rest, live, cue]);
+      }
+    }
     for (const cat of type === "paddle" && !fit ? [] : slots) {
       if (ex.length >= n) break;
       const opts = LIB.filter(x => x[0] !== "circuit" && x[2] === cat && eq.has(x[3]) && !used.has(x[0]) && !(p.space?.avoid || []).includes(x[0]) && !(young && x[9] === "power" && x[2] === "lowerStrength"));
@@ -482,6 +492,7 @@ function renderPathway() {
     : profile && !fitOnly(profile) ? `<div class="card"><h3>Your waves</h3><p class="muted">Add the breaks you surf in Edit my plan and your training is set to the level of those waves.</p></div>` : "";
   return `<header><div><h1>Pathway</h1><div class="sub">${mode === "skills" ? "One skill at a time, graded Achieved, Merit and Excellence (AS 3.4)." : "Barton Lynch's mentoring program: pillars, drills, gears, visualisation."}</div></div></header>
   <div class="seg"><button data-pmode="skills" aria-pressed="${mode === "skills"}">Skills</button><button data-pmode="comp" aria-pressed="${mode === "comp"}">Competition</button></div>
+  ${profile && fitOnly(profile) ? "" : `<div class="card clipcta"><h3>📹 Clip coach</h3><div class="muted">Upload or film a move. The app tracks your body, shows you the lines, and builds drills and a fitness plan from it.</div><div class="row"><button class="btn coral" data-clipopen="">Analyse a clip</button></div></div>`}
   ${mode === "skills" ? brk : ""}${body}
   <p class="note">Sections marked "Starter" are placeholder drills for you or your coach to edit.</p>`;
 }
@@ -566,11 +577,10 @@ async function framesFrom(file, n) {
   } finally { URL.revokeObjectURL(url); }
 }
 function reviewCard(id) {
-  const rv = (PATH.rev || {})[id];
-  const up = AI_API ? `<label class="btn coral" style="display:inline-flex;align-items:center">📹 Upload a clip<input type="file" accept="video/*" data-clip="${id}" hidden></label><label class="btn ghost" style="display:inline-flex;align-items:center">🛹 Skate clip<input type="file" accept="video/*" data-clip="${id}" data-kind="skate" hidden></label>` : "";
-  return `<div class="card"><h3>AI clip feedback</h3>${AI_API ? `<div class="muted">Film from the beach or the skate park, 5 to 30 seconds of this move. The coach looks at 8 frames and grades it against your rubric.</div><div class="row">${up}</div>` : `<div class="muted">Clip feedback switches on once the AI coach server is set up.</div>`}
-  <div id="clipmsg" class="muted" style="margin-top:8px"></div>
-  ${rv ? `<div class="rubl on" style="margin-top:8px"><b>${esc(rv.d.slice(5))} · ${esc(rv.level)}${rv.kind === "skate" ? " · skate" : ""}</b>${rv.good?.length ? `<div>✓ ${rv.good.map(esc).join("<br>✓ ")}</div>` : ""}${rv.fix?.length ? `<div style="margin-top:6px">→ ${rv.fix.map(esc).join("<br>→ ")}</div>` : ""}${rv.next_drill ? `<div style="margin-top:6px"><span class="tag">Next session</span> ${esc(rv.next_drill)}</div>` : ""}${rv.land_drill ? `<div style="margin-top:4px"><span class="tag">On land</span> ${esc(rv.land_drill)}</div>` : ""}<div class="muted" style="margin-top:6px">${esc(rv.seen || "")}</div></div>` : ""}</div>`;
+  const last = [...CLIPS].reverse().find(c => c.mod === id);
+  return `<div class="card"><h3>📹 Clip coach</h3><div class="muted">Film this move and the app tracks your body, shows you the lines, and builds drills and a fitness plan from it.</div>
+  ${last ? `<div class="rubl on" style="margin-top:8px"><b>Last clip ${esc(last.d.slice(5))}${last.ai?.level && last.ai.level !== "Can't tell" ? " · " + esc(last.ai.level) : ""}</b>${(last.ai?.fix?.[0] || last.fix?.[0]?.fix) ? `→ ${esc(last.ai?.fix?.[0] || last.fix[0].fix)}` : "Nothing big to fix."}</div>` : ""}
+  <div class="row"><button class="btn coral" data-clipopen="${id}">Analyse a clip of this move</button></div></div>`;
 }
 function spaceCard() {
   if (!AI_API || !profile) return "";
@@ -580,19 +590,6 @@ function spaceCard() {
 }
 document.addEventListener("change", async e => {
   const t = e.target;
-  if (t.dataset?.clip && t.files?.[0]) {
-    const id = t.dataset.clip, m = modById(id), msg = $("clipmsg");
-    try {
-      msg.textContent = "Reading your clip...";
-      const frames = await framesFrom(t.files[0], 8);
-      msg.textContent = "The coach is watching. This takes about a minute.";
-      const out = await aiCall("clip", { frames, move: m.n, rubric: m.rub || {}, kind: t.dataset.kind || "surf" });
-      (PATH.rev ||= {})[id] = { d: ymd(now), kind: t.dataset.kind || "surf", ...out }; savePath();
-      if ($("mod") && !$("mod").hidden) drawMod(id);
-      say("Your clip review is ready.", true);
-    } catch (err) { if ($("clipmsg")) $("clipmsg").textContent = err.message || "That clip couldn't be reviewed."; }
-    t.value = "";
-  }
   if (t.id === "roomin" && t.files?.[0]) {
     const msg = $("roommsg");
     try {
@@ -610,6 +607,208 @@ document.addEventListener("change", async e => {
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || b.id !== "roomclear") return;
   const { space, ...rest } = profile; void space; profile = rest; store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); render();
+});
+
+/* ---------------- Clip coach: upload a move, track the body on the phone, feedback, model, drills and a fitness plan ---------------- */
+const CLIPS = store.get("sfc-clips", []);
+const POSE_FULL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task";
+const WHERE = {
+  land: ["On land, close up", "Phone side-on at hip height, 2 to 3 m away, whole body in the frame. 3 pop-ups or reps, 5 to 20 seconds."],
+  skate: ["Surfskate or skate", "Film side-on from 3 to 5 m with the whole body in frame. Someone walking alongside works best."],
+  surf: ["Surf, from the beach", "Zoom in as far as you can, from a tripod or the rocks. Spray and distance make surf clips hard to track, so a coach should check these too."]
+};
+const MODEL = { pop: "popup", takeoff: "popup", paddle: "paddle", outback: "pushup" };
+let clipLM = null, clipTs = 0, CL = null;
+function eqOk(id) {
+  const x = LIBBY[id]; if (!x) return false; if (x[3] === "body") return true;
+  const g = (profile || {}).gear || [], GM = { "Dumbbells or kettlebells": "db", "Resistance bands": "bands", "Pull-up bar": "bar", "Medicine ball": "medball", "Rower, bike or ski erg": "cardio", "Box, bench or step": "box", "Pool or ocean swims": "pool" };
+  if (!profile) return x[3] !== "gym";
+  if (g.includes("Full gym") && x[3] !== "pool") return true;
+  return g.some(k => GM[k] === x[3]);
+}
+async function clipModel() {
+  if (clipLM) return clipLM;
+  const { PoseLandmarker, FilesetResolver } = await import(MP);
+  const files = await FilesetResolver.forVisionTasks(MP + "/wasm");
+  const opts = d => ({ baseOptions: { modelAssetPath: POSE_FULL, delegate: d }, runningMode: "VIDEO", numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 });
+  try { clipLM = await PoseLandmarker.createFromOptions(files, opts("GPU")); } catch { clipLM = await PoseLandmarker.createFromOptions(files, opts("CPU")); }
+  return clipLM;
+}
+function openClip(mod) {
+  stopRest(); closeMod();
+  CL = { mod: mod || PATH.work[0] || "pop", where: (CL && CL.where) || "land", stage: "setup" };
+  drawClip(); $("clipan").hidden = false; document.body.style.overflow = "hidden"; $("clipan").scrollTop = 0;
+}
+function closeClip() {
+  const el = $("clipan"); if (!el || el.hidden) return;
+  cancelAnimationFrame(CL?.raf); try { $("clvid")?.pause(); } catch {} if (CL?.url) URL.revokeObjectURL(CL.url);
+  CL = { where: CL?.where }; el.hidden = true; document.body.style.overflow = ""; render();
+}
+function clipHistory() {
+  const list = CLIPS.slice(-5).reverse(); if (!list.length) return "";
+  return `<div class="card"><h3>Your clips</h3>${list.map(c => `<details class="clh"><summary><span>${esc(c.d.slice(5))} · ${esc(modById(c.mod)?.n || "Clip")}${c.where === "skate" ? " · 🛹" : c.where === "surf" ? " · 🌊" : ""}</span><span class="muted">${c.ai?.level && c.ai.level !== "Can't tell" ? esc(c.ai.level) : ""}</span></summary>
+    ${(c.ai?.good || c.good || []).length ? `<div>✓ ${(c.ai?.good || c.good).map(esc).join("<br>✓ ")}</div>` : ""}${(c.ai?.fix || c.fix?.map(f => f.fix) || []).length ? `<div style="margin-top:6px">→ ${(c.ai?.fix || c.fix.map(f => f.fix)).map(esc).join("<br>→ ")}</div>` : ""}</details>`).join("")}
+    <div class="muted" style="margin-top:6px">Videos stay on your phone and aren't kept here, only the feedback.</div></div>`;
+}
+function drawClip() {
+  if (!CL) return;
+  if (CL.stage === "setup") {
+    $("clname").textContent = "Clip coach";
+    $("clist").innerHTML = `<div class="card"><h3>Which move?</h3><select id="clmove" class="clsel">${SK.map(m => `<option value="${m.id}"${m.id === CL.mod ? " selected" : ""}>${esc(m.n)}</option>`).join("")}</select>
+      <h3 style="margin-top:14px">Where did you film it?</h3><div class="row" style="margin-top:6px">${Object.entries(WHERE).map(([k, w]) => `<button class="chip" data-clw="${k}" aria-pressed="${CL.where === k}">${w[0]}</button>`).join("")}</div>
+      <div class="muted" style="margin-top:8px">${esc(WHERE[CL.where][1])}</div>
+      <div class="row" style="margin-top:12px"><label class="btn coral" style="display:inline-flex;align-items:center">📹 Choose or film a clip<input type="file" accept="video/*" id="clfile" hidden></label></div>
+      <div class="muted" style="margin-top:8px">The body tracking runs on your phone and your video stays on it. Only the first 20 seconds are checked, so trim it to the move.${AI_API ? " For the AI coach's notes, 8 small still pictures from it are sent to the coach server." : " AI coach notes switch on with the AI coach."}</div></div>${clipHistory()}`;
+    return;
+  }
+  if (CL.stage === "busy") { $("clist").innerHTML = `<div class="card"><h3>${esc(modById(CL.mod)?.n || "")}</h3><div class="clbar"><i id="clprog" style="width:${Math.round((CL.prog || 0) * 100)}%"></i></div><div class="muted" id="clmsg" style="margin-top:8px">${esc(CL.msg || "")}</div></div>`; return; }
+  if (CL.stage === "error") { $("clist").innerHTML = `<div class="card"><h3>That clip didn't work</h3><p>${esc(CL.msg)}</p><div class="row"><button class="btn coral" id="clnew">Try another clip</button></div></div>`; return; }
+  $("clname").textContent = modById(CL.mod)?.n || "Clip coach";
+  $("clist").innerHTML = `<div class="card"><div class="clstage" id="clstage"><video id="clvid" playsinline muted loop></video><canvas id="clcv"></canvas></div>
+    <div class="row"><button class="btn" id="clplay">Pause</button><button class="btn ghost" id="clspeed">½ speed</button><button class="btn ghost" id="cllines" aria-pressed="true">Lines on</button></div>
+    <div id="clcue" class="clcue">Blue lines are what the tracker saw. Tap "Show me" on a fix to see the green target.</div></div><div id="clbody"></div>`;
+  const v = $("clvid"); v.src = CL.url; v.playbackRate = CL.rate || 1;
+  v.onloadedmetadata = () => { $("clstage").style.width = `min(100%, calc(62vh * ${(v.videoWidth / v.videoHeight).toFixed(3)}))`; };
+  v.play().catch(() => { $("clplay").textContent = "Play"; });
+  drawClipBody(); cancelAnimationFrame(CL.raf); clipLoop();
+}
+function clipPlanIds() {
+  const r = CL.res, m = modById(CL.mod) || {}, ai = CL.ai && !CL.ai.error && CL.ai !== "wait" ? CL.ai : null;
+  return [...new Set([...r.fb.fix.flatMap(f => f.gym), ...(ai?.gym || []), ...(m.land || [])])].filter(eqOk).slice(0, 5);
+}
+function drawClipBody() {
+  const r = CL.res, m = modById(CL.mod) || {}, M = r.m, ai = CL.ai && CL.ai !== "wait" && !CL.ai.error ? CL.ai : null;
+  const conf = M.confidence, surf = CL.where === "surf", tracked = M.found >= 0.2;
+  const confTxt = { high: "Clear. The measurements are reliable.", medium: "OK. Some frames were hard to read, so treat the numbers as a guide.", low: "Poor. The body was too small, blurry or out of frame for good numbers. Film closer, or send it to your coach." }[conf];
+  let h = `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>Tracking</h3><span class="tag clc-${conf}">${conf === "high" ? "Clear" : conf === "medium" ? "OK" : "Poor"}</span></div><div class="muted">${confTxt}${surf ? " Surf clips from the beach are hard to track through spray and distance, so get a coach to check this one." : ""}</div>
+    ${tracked && M.knee != null ? `<div class="clnums"><div><b>${M.knee}°</b>knee bend</div><div><b>${M.torso}°</b>chest lean</div><div><b>${M.stance}</b>stance width</div>${M.pop != null ? `<div><b>${M.pop}s</b>pop-up</div>` : M.head != null ? `<div><b>${M.head}°</b>head tilt</div>` : ""}</div>` : ""}</div>`;
+  h += `<div class="card"><h3>Coach says</h3>`;
+  if (!tracked) h += `<p class="muted">The tracker couldn't find a body in most of this clip, so there's nothing measured to go on.${AI_API ? " The AI coach can still look at it below." : ""}</p>`;
+  else if (!r.fb.good.length && !r.fb.fix.length) h += `<p class="muted">The body was tracked, but there wasn't a clear standing stance or pop-up to measure. Film the whole move, side-on.</p>`;
+  if (r.fb.good.length) h += `<div class="clgood">${r.fb.good.map(g => `<div>✓ ${esc(g)}</div>`).join("")}</div>`;
+  h += r.fb.fix.map(f => `<div class="clfix"><div><b>→ ${esc(f.fix)}</b></div><div class="muted">${esc(f.seen)}</div>${M.at[f.k] != null ? `<button class="btn ghost" data-clt="${f.k}">Show me</button>` : ""}</div>`).join("");
+  if (AI_API) {
+    if (CL.ai === "wait") h += `<div class="rubl" style="margin-top:10px"><b>AI coach</b>Watching your clip. This takes about a minute.</div>`;
+    else if (CL.ai?.error) h += `<div class="rubl" style="margin-top:10px"><b>AI coach</b>${esc(CL.ai.error)}</div>`;
+    else if (ai) h += `<div class="rubl on" style="margin-top:10px"><b>AI coach${ai.level && ai.level !== "Can't tell" ? " · " + esc(ai.level) : ""}${ai.confidence ? " · " + esc(ai.confidence) + " confidence" : ""}</b>${ai.good?.length ? `<div>✓ ${ai.good.map(esc).join("<br>✓ ")}</div>` : ""}${ai.fix?.length ? `<div style="margin-top:6px">→ ${ai.fix.map(esc).join("<br>→ ")}</div>` : ""}<div class="muted" style="margin-top:6px">${esc(ai.seen || "")}</div></div>`;
+  } else h += `<div class="muted" style="margin-top:10px">AI coach notes on this clip switch on with the AI coach.</div>`;
+  h += `</div>`;
+  const demo = MODEL[CL.mod] && DEMOS[MODEL[CL.mod]];
+  h += `<div class="card"><h3>How it should look</h3>${demo ? `<canvas id="clmodel" class="clmodel"></canvas><div class="muted">${esc(demo.tips.join(" "))}</div>` : `<div class="muted">${esc(m.d || "")}</div>`}
+    <div class="row"><a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent("surfing " + (m.n || "") + " slow motion")}">▶ Watch good surfers</a>${m.live ? `<button class="btn ghost" data-live="${m.live}">🎥 Coach me live</button>` : ""}</div></div>`;
+  const drills = [...new Set([...r.fb.fix.map(f => f.drill), ai?.next_drill, ai?.land_drill, CL.where === "skate" || !r.fb.fix.length ? m.skate : null].filter(Boolean))].slice(0, 4);
+  if (drills.length) h += `<div class="card"><h3>Drills for your next session</h3><ul>${drills.map(d => `<li>${esc(d)}</li>`).join("")}</ul></div>`;
+  const ids = clipPlanIds(), f = profile?.clipFocus, on = f && f.mod === CL.mod && f.until >= ymd(now);
+  if (ids.length) h += `<div class="card"><h3>Your fitness plan for this</h3><div class="muted">Gym work that builds what this clip needs${profile ? ", matched to your gear" : ""}.</div>${ids.map(id => { const x = LIBBY[id]; return `<div class="brk"><span>${esc(x[1])}<br><span class="muted">${esc(x[8])}</span></span><span style="text-align:right"><b>${x[4]} × ${esc(x[5])}</b><br>${demoFor(id, x[7]) ? `<button class="olink" data-demo="${esc(id)}" data-dlive="${esc(x[7] || "")}" data-name="${esc(x[1])}" data-cue="${esc(x[8])}">▶ Watch</button>` : ""}</span></div>`; }).join("")}
+    ${profile ? `<div class="row"><button class="btn ${on ? "ghost" : "coral"}" id="cladd">${on ? "In your plan until " + esc(f.until.slice(5)) : "Add to my plan for 4 weeks"}</button></div>` : `<div class="muted" style="margin-top:6px">Set up your plan on the Today tab to add these to your workouts.</div>`}</div>`;
+  if (conf === "low" || surf || (ai && ai.coach_check)) h += `<div class="card"><h3>Get a coach's eye on it</h3><div class="muted">${surf ? "Surf clips from the beach need a human coach to judge properly." : "This one is hard for the app to judge."} Send the clip and these notes to your coach.</div><div class="row"><button class="btn coral" id="clshare">Send to my coach</button></div><div class="muted" style="margin-top:6px">Opens your phone's share menu. Coach review inside the app comes with the Teams level.</div></div>`;
+  h += `<div class="row"><button class="btn ghost" id="clnew">Analyse another clip</button></div>`;
+  $("clbody").innerHTML = h;
+  const mc = $("clmodel"); if (mc) { const dpr = Math.min(2, devicePixelRatio || 1), rr = mc.getBoundingClientRect(); mc.width = rr.width * dpr; mc.height = rr.height * dpr; }
+}
+function nearFrame(ms) { const fr = CL.res.frames; let best = null, bd = 1e9; for (const f of fr) { const d = Math.abs(f.t - ms); if (d < bd && f.lm) { bd = d; best = f; } } return bd <= 250 ? best : null; }
+function clipGhost(c, w, h, lm, k) {
+  const mm = measure(lm, w, h); if (!mm) return;
+  c.save(); c.strokeStyle = GOOD; c.fillStyle = GOOD; c.lineWidth = Math.max(4, w / 160); c.lineCap = "round";
+  const L = mm.leg || h / 4, dir = Math.sign(mm.nose.x - mm.hip.x) || 1;
+  const line = (a, b, dash) => { c.setLineDash(dash ? [14, 10] : []); c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke(); };
+  const ring = p => { c.setLineDash([]); c.beginPath(); c.arc(p.x, p.y, L * 0.18, 0, 7); c.stroke(); };
+  if (k === "stiff" || k === "knees") { ring(mm.kn); line({ x: mm.hip.x, y: mm.hip.y + L * 0.15 }, { x: mm.hip.x + dir * L * 0.4, y: mm.hip.y + L * 0.15 }, true); }
+  if (k === "hunch") { const a = 20 / D2; line(mm.hip, { x: mm.hip.x + dir * L * 0.7 * Math.sin(a), y: mm.hip.y - L * 0.7 * Math.cos(a) }); }
+  if (k === "narrow" || k === "wide") { const mid = (lm[27][0] + lm[28][0]) / 2 * w, y = Math.max(lm[27][1], lm[28][1]) * h + 8, half = L * 0.42; line({ x: mid - half, y }, { x: mid + half, y }, true); }
+  if (k === "eyes") { const e = { x: mm.nose.x + dir * L * 0.6, y: mm.ear.y }; line(mm.nose, e); c.beginPath(); c.moveTo(e.x, e.y); c.lineTo(e.x - dir * 16, e.y - 12); c.lineTo(e.x - dir * 16, e.y + 12); c.fill(); }
+  if (k === "arms") ring({ x: mm.sh.x + dir * L * 0.35, y: (mm.sh.y + mm.hip.y) / 2 });
+  c.restore();
+}
+const D2 = 180 / Math.PI;
+function clipLoop() {
+  if (!CL || CL.stage !== "result") return;
+  CL.raf = requestAnimationFrame(clipLoop);
+  const v = $("clvid"), c = $("clcv"); if (!v || !c || !v.videoWidth) return;
+  if (c.width !== v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; }
+  const x = c.getContext("2d"), w = c.width, h = c.height; x.clearRect(0, 0, w, h);
+  const f = CL.lines !== false && nearFrame(v.currentTime * 1000);
+  if (f) { skel(x, w, h, f.lm, "#3b86ff"); x.fillStyle = "#ff5a36"; for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) { x.beginPath(); x.arc(f.lm[i][0] * w, f.lm[i][1] * h, Math.max(5, w / 200), 0, 7); x.fill(); } }
+  if (CL.ghost && v.paused && f) clipGhost(x, w, h, f.lm, CL.ghost);
+  const mc = $("clmodel"), demo = MODEL[CL.mod] && DEMOS[MODEL[CL.mod]];
+  if (mc && demo && mc.width) { const n = performance.now(); CL.ms = (CL.ms || 0) + (n - (CL.last || n)) * (CL.rate || 1); CL.last = n; drawDemo(mc.getContext("2d"), mc.width, mc.height, demo, CL.ms, { face: (CL.face ||= mentorFace()) }); }
+}
+async function runClip(file) {
+  if (CL.url) URL.revokeObjectURL(CL.url);
+  Object.assign(CL, { file, url: URL.createObjectURL(file), stage: "busy", prog: 0, msg: "Loading the body tracker. The first time takes a little while.", ai: null, ghost: null, rate: 1, lines: true });
+  drawClip();
+  // Phones only decode frames for a video that's in the page, so it sits off screen while it's read
+  const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.preload = "auto"; v.style.cssText = "position:fixed;left:-9999px;top:0;width:320px;height:240px;opacity:0;pointer-events:none"; document.body.appendChild(v); v.src = CL.url;
+  try {
+    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error("That video couldn't be opened. Try one filmed with your phone's camera.")); setTimeout(() => rej(new Error("That video took too long to open. Try a shorter clip.")), 20000); });
+    try { await v.play(); v.pause(); } catch {}
+    const lmk = await clipModel(), full = isFinite(v.duration) ? v.duration : 20, dur = Math.min(full, 20), fps = 6, n = Math.floor(dur * fps);
+    if (n < 6) throw new Error("That clip is too short. Film at least a couple of seconds of the move.");
+    const frames = [], stills = [], want = new Set(Array.from({ length: 8 }, (_, i) => Math.floor((i + 0.5) * n / 8)));
+    for (let i = 0; i < n; i++) {
+      if (!CL || CL.stage !== "busy") return;
+      const t = i / fps; v.currentTime = Math.min(t, Math.max(0, full - 0.05));
+      await new Promise(res => { v.onseeked = res; setTimeout(res, 1500); });
+      let pose = null; try { const out = lmk.detectForVideo(v, clipTs += 100); pose = out.landmarks?.[0]?.map(p => [+p.x.toFixed(4), +p.y.toFixed(4), +(p.visibility ?? 1).toFixed(2)]) || null; } catch {}
+      frames.push({ t: Math.round(t * 1000), lm: pose });
+      if (AI_API && want.has(i)) stills.push(shrink(v, v.videoWidth, v.videoHeight));
+      CL.prog = (i + 1) / n; if ($("clprog")) { $("clprog").style.width = Math.round(CL.prog * 100) + "%"; $("clmsg").textContent = `Tracking your body: ${Math.round(CL.prog * 100)}%`; }
+    }
+    const M = analyse(frames, [v.videoWidth, v.videoHeight], CL.where), fb = feedback(M);
+    CL.res = { m: M, fb, frames }; CL.stage = "result"; CL.ai = AI_API ? "wait" : null;
+    const rec = { d: ymd(now), mod: CL.mod, where: CL.where, conf: M.confidence, good: fb.good, fix: fb.fix.map(f => ({ k: f.k, fix: f.fix })), knee: M.knee, pop: M.pop };
+    CLIPS.push(rec); if (CLIPS.length > 30) CLIPS.splice(0, CLIPS.length - 30); store.set("sfc-clips", CLIPS);
+    drawClip();
+    say(M.found < 0.2 ? "I couldn't track your body in this one. Try filming closer, side-on." : fb.fix[0] ? "Here's your clip. One thing to work on: " + fb.fix[0].fix : "Here's your clip. That looks solid.", true);
+    if (AI_API) {
+      const mod = modById(CL.mod) || {};
+      try { CL.ai = await aiCall("clip", { frames: stills, move: mod.n, rubric: mod.rub || {}, kind: CL.where, metrics: metricsText(M), library: LIB.map(x => [x[0], x[1]]) }); rec.ai = { level: CL.ai.level, good: CL.ai.good, fix: CL.ai.fix }; store.set("sfc-clips", CLIPS); }
+      catch (err) { CL.ai = { error: err.message || "The AI coach couldn't look at this one." }; }
+      if (CL?.stage === "result" && $("clbody")) drawClipBody();
+    }
+  } catch (err) { if (CL && CL.stage === "busy") { CL.stage = "error"; CL.msg = err.message || "Something went wrong reading that clip."; drawClip(); } }
+  finally { v.pause(); v.removeAttribute("src"); v.remove(); }
+}
+async function shareClip() {
+  const r = CL.res, m = modById(CL.mod), ai = CL.ai && !CL.ai.error && CL.ai !== "wait" ? CL.ai : null;
+  const text = [`Clip: ${m?.n || "surf"} (${WHERE[CL.where][0].toLowerCase()}), ${ymd(now)}`, ...(ai?.fix || r.fb.fix.map(f => f.fix)).map(x => "To fix: " + x), ...(ai?.good || r.fb.good).map(x => "Good: " + x), `Tracking: ${r.m.confidence}.`].join("\n");
+  try {
+    if (navigator.canShare?.({ files: [CL.file] })) await navigator.share({ files: [CL.file], title: "My surf clip", text });
+    else if (navigator.share) await navigator.share({ title: "My surf clip", text });
+    else { await navigator.clipboard.writeText(text); $("clcue").textContent = "Notes copied. Send them with the video to your coach."; }
+  } catch {}
+}
+function focusCard() {
+  const f = profile?.clipFocus; if (!f || f.until < ymd(now)) return "";
+  return `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>Clip focus: ${esc(modById(f.mod)?.n || "")}</h3><span class="tag">to ${esc(f.until.slice(5))}</span></div><div class="muted">From your clip on ${esc(f.d.slice(5))}, your workouts include ${esc(f.ids.map(i => LIBBY[i]?.[1]).filter(Boolean).join(", ").toLowerCase())}.</div><div class="row"><button class="btn ghost" data-clipopen="${f.mod}">New clip</button><button class="btn ghost" id="clfstop">Stop the focus</button></div></div>`;
+}
+function setFocus(f) { profile = { ...profile }; if (f) profile.clipFocus = f; else delete profile.clipFocus; store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.clipopen !== undefined) { openClip(b.dataset.clipopen); return; }
+  if (b.id === "clfstop") { setFocus(null); render(); return; }
+  if (!CL || $("clipan").hidden) return;
+  if (b.id === "clclose") { closeClip(); return; }
+  if (b.dataset.clw) { CL.where = b.dataset.clw; drawClip(); return; }
+  if (b.id === "clnew") { cancelAnimationFrame(CL.raf); CL.stage = "setup"; drawClip(); return; }
+  const v = $("clvid");
+  if (b.id === "clplay" && v) { if (v.paused) { CL.ghost = null; v.play(); b.textContent = "Pause"; } else { v.pause(); b.textContent = "Play"; } return; }
+  if (b.id === "clspeed" && v) { CL.rate = CL.rate === 1 ? 0.5 : CL.rate === 0.5 ? 0.25 : 1; v.playbackRate = CL.rate; b.textContent = CL.rate === 1 ? "½ speed" : CL.rate === 0.5 ? "¼ speed" : "Normal speed"; return; }
+  if (b.id === "cllines") { CL.lines = CL.lines === false; b.setAttribute("aria-pressed", String(CL.lines)); b.textContent = CL.lines ? "Lines on" : "Lines off"; return; }
+  if (b.dataset.clt && v) { const k = b.dataset.clt, f = CL.res.fb.fix.find(x => x.k === k); v.pause(); v.currentTime = CL.res.m.at[k] / 1000; CL.ghost = FIX[k].ghost; $("clplay").textContent = "Play"; $("clcue").textContent = (CL.ghost ? "Green shows where to be. " : "") + (f?.fix || ""); $("clstage").scrollIntoView({ behavior: "smooth", block: "start" }); say(f?.fix || "", true); return; }
+  if (b.id === "cladd" && profile) {
+    const f = profile.clipFocus; if (f && f.mod === CL.mod && f.until >= ymd(now)) return;
+    const until = new Date(now); until.setDate(until.getDate() + 28);
+    setFocus({ mod: CL.mod, ids: clipPlanIds().slice(0, 4), d: ymd(now), until: ymd(until) });
+    if (isSkill(CL.mod) && !PATH.work.includes(CL.mod)) { PATH.work = [...PATH.work, CL.mod].slice(-3); savePath(); }
+    drawClipBody(); say("Added. Your next four weeks of workouts lean into this.", true); return;
+  }
+  if (b.id === "clshare") { shareClip(); return; }
+});
+document.addEventListener("change", e => {
+  const t = e.target; if (!CL) return;
+  if (t.id === "clmove") { CL.mod = t.value; return; }
+  if (t.id === "clfile" && t.files?.[0]) { runClip(t.files[0]); t.value = ""; }
 });
 
 /* ---------------- Rest timer with spoken countdown and breathing between sets ---------------- */
@@ -756,6 +955,7 @@ function renderToday() {
   <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">Week ${cycleWeek()} ${CYCLE[cycleWeek() - 1][0]} · ${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${!p.rest ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="breathbtn">🌬 Breathwork</button><button class="btn ghost" id="paddlebtn">🏄 Paddle speed</button></div>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
   if (profile) h += cycleBar();
   h += surfWeekCard();
+  h += focusCard();
   h += spaceCard();
   if (!p.rest && p.ex.length) h += warmCard(p);
   if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p><div class="row"><button class="btn ghost" id="breathbtn">🌬 Breathwork session</button><button class="btn ghost" id="paddlebtn">🏄 Paddle speed</button></div></div>`;
@@ -819,7 +1019,7 @@ document.addEventListener("click", e => {
   if (b.dataset.tab) { tab = b.dataset.tab; render(); scrollTo(0, 0); return; }
   if (b.dataset.day) { dayIdx = +b.dataset.day; render(); return; }
   if (b.dataset.demo) { openDemo(b.dataset.demo, b.dataset.name, b.dataset.cue, b.dataset.dlive); return; }
-  if (b.dataset.live) { closeDemo(); stopRest(); closePaddle(); closeMod(); openCoach(b.dataset.live); return; }
+  if (b.dataset.live) { closeDemo(); stopRest(); closePaddle(); closeMod(); closeClip(); openCoach(b.dataset.live); return; }
   if (b.classList.contains("tick")) {
     const r = LOG[b.dataset.k] ||= { s: [] }, v = r.s[b.dataset.i] ||= {}; v.d = !v.d;
     if (v.d) { // an empty box takes today's target, so the log matches what was lifted

@@ -2,7 +2,7 @@
 // Routes (all POST, JSON in and out):
 //   /gear   one photo of someone's gear            -> the app's gear names
 //   /room   1 to 4 photos or video frames of a room -> gear, space limits and exercises to avoid
-//   /clip   up to 8 frames of a surf or skate clip  -> rubric-based feedback on one manoeuvre
+//   /clip   up to 8 frames of a land, skate or surf clip, plus the phone's body measurements -> rubric-based feedback, confidence, drills and gym picks
 //   /form   up to 8 frames of a gym set             -> what's good, what to fix, one cue
 //   /focus  the surfer's biggest weakness (text)    -> water drills, gym picks, breathing, visualisation
 // Secret needed: ANTHROPIC_API_KEY (`npx wrangler secret put ANTHROPIC_API_KEY`). Never put the key in the app.
@@ -57,15 +57,23 @@ Only include what you can see. Leave out anything you are unsure of.` }],
   },
   async clip(b, env) {
     const pics = images(b.frames, 8); if (!pics) return null;
-    const r = b.rubric || {}, skate = b.kind === "skate";
-    const out = await ask(env, [...pics, { type: "text", text: `These are ${pics.length} frames, in order, from a ${skate ? "surfskate or skateboard drill" : "surf clip filmed from the beach"}. The surfer is working on: ${str(b.move, 80)}.
+    const r = b.rubric || {}, kind = ["land", "skate", "surf"].includes(b.kind) ? b.kind : "surf";
+    const lib = (Array.isArray(b.library) ? b.library : []).slice(0, 120).map(x => [str(x[0], 20), str(x[1], 60)]), ids = lib.map(x => x[0]);
+    const what = { land: "a close-up clip filmed on land (pop-ups or a drill)", skate: "a surfskate or skateboard drill", surf: "a surf clip filmed from the beach" }[kind];
+    const out = await ask(env, [...pics, { type: "text", text: `These are ${pics.length} frames, in order, from ${what}. The surfer is working on: ${str(b.move, 80)}.
 Their surfing assessment rubric for this move:
 Achieved: ${str((r.a || []).join("; "))}
 Merit: ${str((r.m || []).join("; "))}
 Excellence: ${str((r.e || []).join("; "))}
+The app's body tracker measured this on the phone (it can be wrong when the surfer is small or hidden by spray): ${str(b.metrics, 600)}
 Coach this surfer like a calm, encouraging surf coach would. Judge only what the frames show; say so in "seen" if the surfer is too small, blurry or out of frame to judge.
-"level": the rubric level the frames best match, or "Can't tell". "good": up to 3 things done well. "fix": up to 3 things to change, most important first, each with the body part and what to do. "next_drill": one ${skate ? "skate" : "in-water"} drill for next session. "land_drill": one land or surfskate drill that builds it.` }],
-      obj({ seen: { type: "string" }, level: { type: "string", enum: ["Not yet", "Achieved", "Merit", "Excellence", "Can't tell"] }, good: strArr(3), fix: strArr(3), next_drill: { type: "string" }, land_drill: { type: "string" } }), "high");
+"confidence": how sure you can be from these frames: "High", "Medium" or "Low". Surf clips from the beach are rarely "High".
+"coach_check": true if a human coach should look at this clip before the surfer acts on it.
+"level": the rubric level the frames best match, or "Can't tell". "good": up to 3 things done well. "fix": up to 3 things to change, most important first, each with the body part and what to do. "next_drill": one ${kind === "surf" ? "in-water" : kind === "skate" ? "skate" : "land"} drill for next session. "land_drill": one land or surfskate drill that builds it.
+"gym": up to 4 exercise ids from this library [id, name] that build the strength, power or mobility this move needs: ${JSON.stringify(lib)}` }],
+      obj({ seen: { type: "string" }, confidence: { type: "string", enum: ["High", "Medium", "Low"] }, coach_check: { type: "boolean" }, level: { type: "string", enum: ["Not yet", "Achieved", "Merit", "Excellence", "Can't tell"] }, good: strArr(3), fix: strArr(3), next_drill: { type: "string" }, land_drill: { type: "string" }, gym: strArr(4) }), "high");
+    out.gym = out.gym.filter(i => ids.includes(i));
+    if (kind === "surf" && out.confidence === "High") out.confidence = "Medium";
     return out;
   },
   async form(b, env) {

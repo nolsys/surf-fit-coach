@@ -1,6 +1,6 @@
 # AI coach server setup (about 15 minutes)
 
-One small Cloudflare Worker, `ai-coach.js`, runs every AI feature in the app: gear from a photo, fitting workouts to your space, surf and skate clip feedback, gym form feedback and My focus plans. It replaces the older `gear-reader.js`.
+One small Cloudflare Worker, `ai-coach.js`, runs every AI feature in the app: gear from a photo, fitting workouts to your space, clip feedback (land, skate and surf clips), gym form feedback and My focus plans. It replaces the older `gear-reader.js`.
 
 1. Make a free Cloudflare account at dash.cloudflare.com.
 2. Make an Anthropic Console account at platform.claude.com, add some credit, and create an API key. Set a monthly spend limit there too, because anyone who finds the server's address could try to use it.

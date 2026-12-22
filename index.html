@@ -19,7 +19,7 @@
 
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-#demo{position:fixed;inset:0;z-index:35;background:var(--bg);display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow:auto}
+#demo{position:fixed;inset:0;z-index:45;background:var(--bg);display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));overflow:auto}
 #demo .dtop{display:flex;align-items:center;gap:12px}
 #demo .dtop .cav{width:52px;height:52px;border-radius:50%;overflow:hidden;flex:none;border:2px solid var(--coral)}
 #demo .dtop .cav img,#demo .dtop .cav svg{width:100%;height:100%;object-fit:cover;display:block}
@@ -164,8 +164,8 @@ body.hasbar .wrap{padding-bottom:170px}
 .lasttime{font-size:14px;color:var(--mute);margin-top:6px}.lasttime b{color:var(--ink)}
 .goal{background:rgba(255,106,61,.12);border-left:4px solid var(--coral);border-radius:0 10px 10px 0;padding:8px 12px;margin-top:8px;font-size:14px}
 .goal b{display:block;font:800 22px "Barlow Condensed";color:var(--ink)}
-#breath,#paddle,#mod,#slog{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto}
-#breath .bin,#paddle .bin,#mod .bin,#slog .bin{max-width:720px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
+#breath,#paddle,#mod,#slog,#clipan{position:fixed;inset:0;z-index:40;background:var(--bg);overflow:auto}
+#breath .bin,#paddle .bin,#mod .bin,#slog .bin,#clipan .bin{max-width:720px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom))}
 #breath .bh[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .bstage{height:280px;display:grid;place-items:center}
 .bcirc{width:240px;height:240px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#2a7a92,#0f3b4a);transform:scale(.5);transition:transform 4s ease-in-out}
@@ -204,6 +204,15 @@ body.hasbar .wrap{padding-bottom:170px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .chip{min-height:40px;padding:0 12px;border-radius:20px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-weight:600;font-size:14px}
 .chip[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#0a0f13}
+.clsel{width:100%;font:16px Barlow;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);margin-top:6px}
+.clbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin-top:10px}.clbar i{display:block;height:100%;background:var(--coral);transition:width .3s}
+.clstage{position:relative;margin:0 auto;width:100%}.clstage video{display:block;width:100%;height:auto;border-radius:10px;background:#000}.clstage canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.clcue{font-size:15px;margin-top:8px;color:var(--mute)}
+.clnums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}.clnums div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;font-size:12px;color:var(--mute);text-align:center}.clnums b{display:block;font:800 22px "Barlow Condensed";color:var(--ink)}
+.clgood div{margin-top:4px}.clfix{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.clfix .btn{margin-top:6px}
+.clmodel{width:100%;height:220px;display:block;margin:6px 0;background:var(--bg);border-radius:10px}
+.clh{border-top:1px solid var(--line);padding:8px 0}.clh summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;font-size:15px}
+.clc-high{color:var(--ok);border-color:var(--ok)}.clc-low{color:var(--coral);border-color:var(--coral)}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}.stats div{font-size:12px;color:var(--mute)}.stats b{display:block;font-size:24px;color:var(--ink)}
 </style>
 </head>
@@ -213,6 +222,7 @@ body.hasbar .wrap{padding-bottom:170px}
 <div id="breath" hidden><div class="bin" role="dialog" aria-labelledby="bname"><header><h1 id="bname">Breathwork</h1><button class="btn ghost" id="bclose">Close</button></header><div id="blist"></div><div id="bplay" hidden><div class="bstage"><div class="bcirc" id="bcirc"></div></div><div class="bphase" id="bphase">Ready</div><div class="bcount" id="bcount"></div><div class="muted" id="bround" style="text-align:center"></div><div class="row" style="justify-content:center"><button class="btn ghost" id="bback">Stop</button></div></div></div></div>
 <div id="paddle" hidden><div class="bin" role="dialog" aria-labelledby="pname"><header><h1 id="pname">Paddle speed</h1><button class="btn ghost" id="pclose">Close</button></header><div id="plist"></div></div></div>
 <div id="mod" hidden><div class="bin" role="dialog" aria-labelledby="mname"><header><h1 id="mname">Module</h1><button class="btn ghost" id="mclose">Close</button></header><div id="mlist"></div></div></div>
+<div id="clipan" hidden><div class="bin" role="dialog" aria-labelledby="clname"><header><h1 id="clname">Clip coach</h1><button class="btn ghost" id="clclose">Close</button></header><div id="clist"></div></div></div>
 <div id="slog" hidden><div class="bin" role="dialog" aria-labelledby="lname"><header><h1 id="lname">Log a session</h1><button class="btn ghost" id="lclose">Close</button></header><div id="llist"></div></div></div>
 <nav class="tabs" id="tabs">
   <button data-tab="today" aria-current="true">Today</button>
@@ -249,6 +259,6 @@ body.hasbar .wrap{padding-bottom:170px}
   </div>
 </div>
 
-<script type="module" src="app.js?v=38"></script>
+<script type="module" src="app.js?v=39"></script>
 </body>
 </html>
