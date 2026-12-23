@@ -192,7 +192,7 @@ function buildPlan(p) {
   if (/pop.?up|slow to my feet/.test(wk)) boost.unshift("popup");
   if (/leg|squat|knee/.test(wk)) boost.unshift("lowerStrength");
   if (/core|abs|back/.test(wk)) boost.unshift("core");
-  if (/stiff|tight|mobil|flex/.test(wk)) boost.unshift("mobility");
+  if (/stiff|tight|mobil|flex/.test(wk)) boost.unshift("mobility"); if (/duck/.test(wk)) boost.unshift("paddle", "upperPush"); if (/bottom/.test(wk)) boost.unshift("lowerStrength"); if (/balance|wobbl/.test(wk)) boost.unshift("balance"); if (/weight|lean|fat/.test(wk)) boost.unshift("conditioning");
   if (/backhand|turn|snap|cutback/.test(wk)) boost.unshift("rotation");
   const n = { "15 minutes": 3, "30 minutes": 4, "45 minutes": 6, "60 minutes": 7, "90 minutes": 9 }[p.length] || 6;
   const days = Math.min(7, Math.max(1, parseInt(p.days, 10) || 3)), beginner = p.skillLevel === "Beginner" || p.level === "Beginner";
@@ -1820,7 +1820,7 @@ const OQ = [
   { k: "photos", type: "photos", title: "Show me your gear and space.", note: "Snap your equipment and where you train, so your mentor can fit exercises to what you've got. You can skip this." },
   { k: "days", type: "one", title: "How many days a week can you train?", opts: ["1", "2", "3", "4", "5", "6", "7"], grid: true },
   { k: "length", type: "one", title: "How long do you want each workout to be?", opts: ["15 minutes", "30 minutes", "45 minutes", "60 minutes", "90 minutes"], note: "Includes a short warm-up. You can change it any time." },
-  { k: "weak", type: "text", title: "What's the one thing you most want to fix?", ph: "e.g. I'm slow to my feet on bigger waves", chips: ["Slow pop-up", "Weak backhand", "Run out of paddle", "Nerves in heats"], fitPh: "e.g. I run out of breath on stairs", fitChips: ["Run out of breath", "Weak upper body", "Weak legs", "Weak core", "Stiff and tight"] }
+  { k: "weak", type: "text", title: "What's the one thing you most want to fix?", ph: "e.g. I'm slow to my feet on bigger waves", chips: ["Slow pop-up", "Run out of paddle", "Weak bottom turn", "Weak top turns and snaps", "Weak backhand", "Duck diving bigger waves", "Wobbly balance on the board", "Run out of fitness in the water", "Stiff hips and back", "Weak legs in long rides", "Nerves in heats", "Scared of bigger waves"], fitPh: "e.g. I run out of breath on stairs", fitChips: ["Run out of breath", "Low stamina", "Weak upper body", "Can't do a push-up", "Weak legs", "Weak core", "Sore lower back", "Stiff and tight", "Poor balance", "Want to lose weight"] }
 ];
 let ob = null;
 function drawAcct() {
