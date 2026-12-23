@@ -1,0 +1,20 @@
+# Research
+
+The research scout runs on a schedule and keeps Wayfinder Fit's training in line with current surf-fitness and general fitness evidence.
+
+- `YYYY-MM-DD.md` (NZ date): each run's findings, with sources and how strong the evidence is.
+- `library-ideas.md`: a running, de-duplicated list of suggested app changes, each marked Proposed, Done or Dropped.
+
+Clearly supported, low-risk changes go to `app.js` on a `research/YYYY-MM-DD` branch as a pull request into `main`. They are never pushed or merged directly. Injury content is general guidance, not medical advice.
+
+## Runs
+- 2026-12-16 (PR #1): sprint paddling and shoulder ER:IR balance, surfer's shoulder, pop-up strength, turning power, older surfers and balance, SMI warm-up.
+- 2026-12-17 (PR #2, stacked on #1): repeat-sprint paddle conditioning, back as the top overuse site, fast power training for 60+, youth strength training, Nordic curls.
+- 2026-12-18 (PR #3): paddle catch technique, older surfers' pop-up speed, hydration, female-specific research gap. Overlaps PR #1 (both add `bander` and `ytw`).
+- 2026-12-19 (PR #4): ankle and hip mobility for safer aerial landings, fatigue after long surfs, breath-hold safety, Australia's 2026 24-hour movement guidelines, creatine for older lifters.
+- 2026-12-20 (PR #5): surfer's myelopathy in beginners, NZ traumatic injury survey, grip strength, upper-back rotation in elite paddling, sun and skin cancer, NZ teen sleep guidance. Also flags the duplicate `ytw` id.
+- 2026-12-21 (PR #6): pull-up and dip training trial in surfers, suspension-strap balance trials, ACSM 2026 strength guidelines, warm-up consensus, ice baths after lifting, under-fuelling.
+- 2026-12-22 (PR #7): surfing concussion trends and ACC guidance, surfers injuring others, exercise snacks, protein with lifting, sex-differences review. Adds `isoER` and `pecstretch`, push-up finisher to "2 short of max".
+- [2026-12-23](2026-12-23.md): older surfers' hip bone health and heavy lifting (LIFTMOR), cross-body stretch for shoulder tightness, a home programme that sped up pop-ups, cold-water shock. Adds `xbody`.
+
+Daily notes from earlier runs sit on their own PR branches until those are merged.
