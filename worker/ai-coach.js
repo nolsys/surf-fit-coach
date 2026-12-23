@@ -107,7 +107,11 @@ export default {
     } catch (e) {
       if (e?.status === 422) return json({ error: "The coach couldn't review this one. Try another clip or photo." }, cors, 422);
       if (e instanceof Anthropic.RateLimitError) return json({ error: "The coach is busy. Try again in a minute." }, cors, 429);
-      if (e instanceof Anthropic.APIError) return json({ error: "The coach is busy. Try again soon." }, cors, 502);
+      if (e instanceof Anthropic.APIError) {
+        const info = { status: e.status ?? null, type: e.error?.error?.type ?? null, message: String(e.error?.error?.message ?? "").slice(0, 200) };
+        console.log("Anthropic API error", JSON.stringify(info));
+        return json({ error: "The coach is busy. Try again soon.", detail: info }, cors, 502);
+      }
       if (e instanceof SyntaxError) return json({ error: "The coach's answer didn't come through. Try again." }, cors, 502);
       throw e;
     }
