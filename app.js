@@ -141,6 +141,12 @@ const LIB = [
  ["slbalance","Single-leg balance reach","balance","body",3,"8/side",30,null,"Stay tall, reach long. Board control.","strength"],
  ["crossstep","Cross-step footwork drill","balance","body",3,"60 s",30,null,"Walk a taped line without looking down.","strength"],
  ["calf","Single-leg calf raises","balance","body",3,"12/side",45,null,"Full stretch, pause at the top. Ankle strength.","strength"],
+  ["lbcross","Longboard cross-step walk","longboard","body",3,"6 lengths",30,null,"Tape a 9 ft board on the floor. Cross one foot over the other to the nose, then back. Eyes ahead, soft knees, quiet arms.","strength"],
+  ["hang5","Hang five holds","longboard","body",3,"20 s/side",30,null,"Front toes over a step edge, weight forward, knees soft, chest tall. Your noseriding stance.","strength"],
+  ["dropknee","Drop-knee lunge turns","longboard","body",3,"8/side",45,"lunge","Back knee tucks in behind the front knee, shoulders turn, drive up. The longboard turn shape.","strength"],
+  ["soleus","Bent-knee calf raises","longboard","body",3,"15/side",30,"calf","Knees bent like your trim stance. Ankles that hold you on the nose.","strength"],
+  ["toegrip","Towel toe grips and arch lifts","longboard","body",2,"30 s/side",20,null,"Scrunch a towel with your toes, then lift your arch. Stronger feet for footwork.","strength"],
+  ["lbpivot","Step-back pivot drill","longboard","body",3,"6/side",30,null,"Step back to the tail, sink low, swing the shoulders to pivot, step forward again. Smooth, no rush.","strength"],
  ["ankle","Knee-to-wall ankle mobility","mobility","body",2,"10/side",30,null,"Drive the knee past the toes, heel down.","strength"],
  ["hipopen","90/90 hip switches","mobility","body",2,"8/side",30,null,"Open hips for low stances.","strength"],
  ["tspine","Thoracic rotations","mobility","body",2,"10/side",30,null,"Rotation for turns and paddling.","strength"],
@@ -252,7 +258,7 @@ const EXLIVE = { goblet: "squat", backsq: "squat", bwsquat: "squat", bandsq: "sq
   splitsq: "lunge", lunge: "lunge", rdl: "hinge", trapdl: "hinge", sldl: "hinge", kbswing: "swing", pushup: "pushup", expush: "pushup", dbpress: "press", incline: "press", bandpress: "press",
   pullup: "pull", pullup2: "pull", latpd: "pull", dbrow: "pull", row: "pull", bandrow: "pull", invrow: "pull", facepull: "pull", lateral: "raise", popup: "popup", popupburpee: "popup",
   burpee: "burpee", climber: "climber", medslam: "slam", slam: "slam", rotthrow: "rotate", chop: "rotate", russian: "rotate", tspine: "rotate", hipopen: "hip9090", plank: "plank", copen: "plank",
-  deadbug: "deadbug", kneeraise: "kneeraise", slbalance: "balance", calf: "calf", paddlepull: "paddle", swimmer: "paddle", ankle: "ankle", crossstep: "t_steps",
+  deadbug: "deadbug", kneeraise: "kneeraise", slbalance: "balance", calf: "calf", paddlepull: "paddle", swimmer: "paddle", ankle: "ankle", crossstep: "t_steps", lbcross: "t_steps", dropknee: "lunge", soleus: "calf", hang5: "balance",
   chinup: "pull", pronepd: "pull", incrow: "pull", strarm: "pull", cobra: "paddle", bandburst: "t_burst", skierg: "t_tabata",
   rowerg: "t_row", bikeint: "t_sprint", sled: "t_sled", circuit: "t_circuit", zone2: "t_zone2", dbcomplex: "t_complex" };
 const liveFor = (id, given) => EXLIVE[id] || given || null;
@@ -426,11 +432,11 @@ function pickBoosts(p) {
   if (goals.has("Stronger turns") || ["Top turn and snaps", "Cutbacks", "Re-entries", "Backhand surfing"].some(x => imp.has(x))) boost.push("rotation");
   if (goals.has("Explosive power") || imp.has("Airs")) boost.push("lowerPower");
   if (imp.has("Bottom turn")) boost.push("lowerStrength");
-  if (goals.has("Longboard style") || imp.has("Longboard footwork and noseriding") || imp.has("Tube riding")) boost.push("balance");
+  if (goals.has("Longboard style") || imp.has("Longboard footwork and noseriding") || imp.has("Tube riding")) boost.push("balance"); if (goals.has("Longboard style") || imp.has("Longboard footwork and noseriding") || (!fitOnly(p) && ((p || {}).board || []).some(b => /longboard/i.test(b)))) boost.unshift("longboard");
   if (goals.has("Stay injury-free")) boost.push("mobility");
   return boost;
 }
-const BOOST_WORDS = { popup: "pop-up speed", paddle: "paddle power", rotation: "turning strength", lowerPower: "explosive leg power", lowerStrength: "leg strength", balance: "balance and footwork", mobility: "mobility" };
+const BOOST_WORDS = { longboard: "longboard footwork", popup: "pop-up speed", paddle: "paddle power", rotation: "turning strength", lowerPower: "explosive leg power", lowerStrength: "leg strength", balance: "balance and footwork", mobility: "mobility" };
 function goalsCard() {
   if (!profile) return "";
   const picks = [...(profile.goals || []), ...(fitOnly(profile) ? [] : profile.improve || [])];
@@ -449,7 +455,7 @@ function seedLevels(p) {
 function ensureSeed() {
   if (PATH.seeded || !profile || fitOnly(profile)) return;
   const s = seedLevels(profile); for (const k in s) if (PATH.lv[k] == null) PATH.lv[k] = s[k];
-  if (!PATH.work.length) { const IMP = { "Pop-up": "pop", "Bottom turn": "bottom", "Top turn and snaps": "top", "Cutbacks": "combo", "Re-entries": "combo", "Floaters": "combo", "Duck diving": "outback", "Paddling and fitness in the water": "paddle", "Wave selection and positioning": "entry", "Backhand surfing": "top" };
+  if (!PATH.work.length) { const IMP = { "Pop-up": "pop", "Bottom turn": "bottom", "Top turn and snaps": "top", "Cutbacks": "combo", "Re-entries": "combo", "Floaters": "combo", "Duck diving": "outback", "Paddling and fitness in the water": "paddle", "Wave selection and positioning": "entry", "Backhand surfing": "top", "Longboard footwork and noseriding": "lb" };
     PATH.work = [...new Set((profile.improve || []).map(x => IMP[x]).filter(Boolean))].slice(0, 3); }
   PATH.seeded = true; savePath();
 }

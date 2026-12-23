@@ -46,7 +46,13 @@ export const SK = [
   { id: "combo", p: 2, n: "Combinations and finishing", d: "Linking manoeuvres and ending the ride in control", seed: [[1], [8], [12, 10]], land: ["rotthrow", "jumpsq", "climber"],
     skate: "Link a bottom turn, top turn and a full round-house cutback on a bank or bowl. Three in a row without stopping.",
     rub: A(["Ends the ride in control, keeping hold of the board"], ["Ends the ride in control by kicking out the back"], ["Combination of at least two manoeuvres on one wave (cutback, tube, floater, re-entry)", "Consistently catches the best set waves", "Kicks out the back in control"]),
-    sec: [{ h: "Drills", s: "bl", l: ["Technique session: pick two turns that suit today's sections, visualise them before you reach the beach, then just surf"] }] }
+    sec: [{ h: "Drills", s: "bl", l: ["Technique session: pick two turns that suit today's sections, visualise them before you reach the beach, then just surf"] }] },
+  { id: "lb", p: 2, n: "Longboard: footwork and noseriding", d: "Cross-stepping, trim, nose rides and longboard turns", seed: [[1], [6], [11]], land: ["lbcross", "hang5", "dropknee", "soleus", "toegrip"],
+    skate: "On a long cruiser or Carver, cross-step up and back on flat ground, then practise a drop-knee carve: back knee tucks behind the front, shoulders lead.",
+    rub: A(["Walks forward and back on the board with shuffle steps while trimming"], ["Cross-steps up and back in control", "Trims high on the face to hold speed", "Drop-knee turns to change direction"], ["Cross-steps to the nose and holds a hang five or hang ten in the pocket", "Links a cutback or drop-knee turn into a nose ride", "Smooth, quiet style with no rushed steps"]),
+    sec: [{ h: "Focus points", s: "st", l: ["Soft knees and a tall chest, eyes down the line", "Cross-step, don't shuffle: one foot over the other", "Walk up when the board is trimming high, walk back before it stalls", "Arms quiet and low"] },
+      { h: "Water drills", s: "st", l: ["Five waves: walk to the middle and back, nothing else", "Cross-step to the nose on a small clean wave, count one, two, step back", "Stall with your back foot, then trim and walk up as the pocket catches you", "Drop-knee cutback back to the white water, then trim again"] },
+      { h: "Land drills", s: "st", l: ["Tape a 9 ft board outline on the floor and cross-step it, eyes ahead", "Hang five holds on a step edge", "Drop-knee lunge turns"] }] }
 ];
 export const CP = [
   { id: "pillars", n: "The two pillars", d: "Barton's foundation for all coaching",
