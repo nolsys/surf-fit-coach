@@ -144,6 +144,7 @@ const LIB = [
  ["ankle","Knee-to-wall ankle mobility","mobility","body",2,"10/side",30,null,"Drive the knee past the toes, heel down.","strength"],
  ["hipopen","90/90 hip switches","mobility","body",2,"8/side",30,null,"Open hips for low stances.","strength"],
  ["tspine","Thoracic rotations","mobility","body",2,"10/side",30,null,"Rotation for turns and paddling.","strength"],
+ ["xbody","Cross-body shoulder stretch","mobility","body",2,"30 s/side",20,null,"Bring one arm across your chest at shoulder height and ease it in with the other hand. Keep the shoulder blade down. Stretches the back of the paddling shoulder. Ease off if it pinches.","strength"],
  ["circuit","Finisher: swings, burpees, mountain climbers","conditioning","body",1,"10 min",60,null,"40 s on, 20 s off.","power"],
  ["burpee","Burpees","conditioning","body",4,"10",45,null,"Chest to floor, jump at the top.","power"],
  ["climber","Mountain climbers","conditioning","body",3,"40 s",30,null,"Hips low, knees fast.","power"],
