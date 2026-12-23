@@ -1691,9 +1691,9 @@ document.addEventListener("click", e => {
   const b = e.target.closest("#picker button"); if (!b || !pk) return;
   if (b.dataset.coach) { pk.id = b.dataset.coach; pk.look = {}; drawPicker(); return; }
   if (b.dataset.k) { pk.look[b.dataset.k] = b.dataset.v; drawPicker(); return; }
-  if (b.id === "phear" && hasClips(["intro"], pk.id)) { playKeys(["intro"], pk.id); return; }
-  if (b.id === "phear") { const keep = coachSel; coachSel = { id: pk.id, look: pk.look }; _voice = null; say(line(C(), "intro"), true); coachSel = keep; _voice = null; return; }
-  if (b.id === "psave") { const first = pk.first; coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); if (first && !profile) { if (!ob || ob.edit) ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; else { ob.step = 1; while (skipQ(ob.step)) ob.step++; } $("onb").hidden = false; $("onb").scrollTop = 0; drawOnb(); } say((profile?.name ? `Kia ora ${profile.name}. ` : "") + line(C(), "intro"), true); return; }
+  if (b.id === "phear" && hasClips(["hi"], pk.id)) { playKeys(["hi"], pk.id); return; }
+  if (b.id === "phear") { const keep = coachSel; coachSel = { id: pk.id, look: pk.look }; _voice = null; say(line(C(), "hi") || line(C(), "intro"), true); coachSel = keep; _voice = null; return; }
+  if (b.id === "psave") { const first = pk.first; coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); if (first && !profile) { if (!ob || ob.edit) ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; else { ob.step = 1; while (skipQ(ob.step)) ob.step++; } $("onb").hidden = false; $("onb").scrollTop = 0; drawOnb(); } say((profile?.name ? `Kia ora ${profile.name}. ` : "") + (line(C(), "hi") || line(C(), "intro")), true); return; }
   if (b.id === "psolo") { const first = pk.first; coachSel = { id: "solo" }; store.set("sfc-coach", coachSel); $("picker").hidden = true; pk = null; render(); if (first && !profile) { if (!ob || ob.edit) ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; else { ob.step = 1; while (skipQ(ob.step)) ob.step++; } $("onb").hidden = false; $("onb").scrollTop = 0; drawOnb(); } return; }
   if (b.id === "pclose") { $("picker").hidden = true; pk = null; }
   if (b.id === "pback") { $("picker").hidden = true; pk = null; if (ob) { ob.step = 0; $("onb").hidden = false; drawOnb(); } }

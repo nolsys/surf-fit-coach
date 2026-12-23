@@ -18,6 +18,7 @@ export const COACHES = [
     look: { hair: "Long", hairColour: "#f2d27a", skin: "#e8b896", build: "Athletic", suit: "#0057e6" },
     lines: {
       intro: "Hey, I'm Tia. Let's get you surfing stronger. Set the phone up side on and I'll watch every rep.",
+      hi: "Hey, I'm Tia. Let's get you surfing stronger.",
       go: "Alright, let's go!",
       praise: ["Yew, nice one", "So clean", "Love that", "That's the one", "Sweet as"],
       nearly: "Nearly.",
@@ -34,6 +35,7 @@ export const COACHES = [
     look: { hair: "Short", hairColour: "#6b3f1f", skin: "#c68a5e", build: "Athletic", suit: "#0c1b2a" },
     lines: {
       intro: "Kia ora, I'm Kai. Prop the phone up side on and let's get to work.",
+      hi: "Kia ora, I'm Kai. Let's get to work.",
       go: "Righto, go.",
       praise: ["Choice", "Mean rep", "Yeah, that's it", "Solid", "Nailed it"],
       nearly: "Close.",
@@ -49,6 +51,7 @@ export const COACHES = [
     voice: { pitch: 0.85, rate: 0.9, gender: "m" },
     lines: {
       intro: "Gidday, Dave here. Been surfing since before your dad. Stand side on and let's have a look at ya.",
+      hi: "Gidday, Dave here. Been surfing since before your dad.",
       go: "Away ya go.",
       praise: ["Sweet as", "Good as gold", "Tidy", "Now we're cooking", "She'll be right"],
       nearly: "Not bad, but.",
@@ -64,6 +67,7 @@ export const COACHES = [
     voice: { pitch: 1.05, rate: 0.85, gender: "f" },
     lines: {
       intro: "Kia ora, I'm Aroha. Take a slow breath in, and out. When you're ready, stand side on.",
+      hi: "Kia ora, I'm Aroha. Take a slow breath in, and out.",
       go: "In your own time. Begin.",
       praise: ["Beautiful", "Lovely and smooth", "That's it", "Well done", "Nicely controlled"],
       nearly: "Gently now.",
@@ -79,6 +83,7 @@ export const COACHES = [
     voice: { pitch: 1.6, rate: 1.15, gender: "m" },
     lines: {
       intro: "Oh my gosh oh my gosh, it's training time! I'm Nutz! Side on, side on, let's GO!",
+      hi: "Oh my gosh oh my gosh, it's training time! I'm Nutz! Let's GO!",
       go: "GO GO GO!",
       praise: ["YESSS", "Oh that was NUTS", "Legend", "Again again!", "Hoo hoo, nice!"],
       nearly: "Ooh, so close!",
@@ -94,6 +99,7 @@ export const COACHES = [
     voice: { pitch: 0.75, rate: 1.05, gender: "m" },
     lines: {
       intro: "Listen up! I'm Sarge. You will stand side on, and you will not slack off. Understood?",
+      hi: "Listen up! I'm Sarge. You will not slack off. Understood?",
       go: "Move it!",
       praise: ["Acceptable", "Outstanding", "That'll do", "Hoo-rah", "Good. Again."],
       nearly: "Sloppy!",
@@ -109,6 +115,7 @@ export const COACHES = [
     voice: { pitch: 0.5, rate: 0.88, gender: "m" },
     lines: {
       intro: "Unit 7 online. Position yourself side on. Scanning human.",
+      hi: "Unit 7 online. Ready to train, human.",
       go: "Commence.",
       praise: ["Optimal", "Rep accepted", "Form within tolerance", "Efficient", "Impressive, human"],
       nearly: "Error.",
@@ -128,6 +135,7 @@ export const SOLO = {
   look: {},
   lines: {
     intro: "Set the phone up side on and step back. I'll count your reps and call your form.",
+      hi: "Let's train.",
     go: "Go.",
     praise: ["Good rep", "Clean", "Good", "Nice"],
     nearly: "Nearly.",
