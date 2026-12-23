@@ -171,19 +171,26 @@ function gearSet(p) {
   if (g.includes("Full gym")) ["gym", "db", "bands", "bar", "medball", "cardio", "box"].forEach(x => eq.add(x));
   const GEAR = { "Dumbbells or kettlebells": "db", "Resistance bands": "bands", "Pull-up bar": "bar", "Medicine ball": "medball", "Rower, bike or ski erg": "cardio", "Box, bench or step": "box", "Pool or ocean swims": "pool" };
   for (const k in GEAR) if (g.includes(k)) eq.add(GEAR[k]);
-  if ((p || {}).age === "Under 13") { for (const x of [...eq]) if (!["body", "bands", "pool"].includes(x)) eq.delete(x); }
+  if (ageBand(p) === "kid") { for (const x of [...eq]) if (!["body", "bands", "pool", "db"].includes(x)) eq.delete(x); }
   return eq;
 }
+// Age groups, matched to the Surfing NZ divisions. Old answers from before Dec 2026 map to the nearest new group.
+const AGE_OLD = { "Under 13": "Under 12", "13 to 17": "15 to 17", "18 to 29": "18 to 34", "30 to 44": "35 to 44", "45 to 59": "45 to 54", "60+": "55+" };
+function ageBand(p) {
+  const a = AGE_OLD[(p || {}).age] || (p || {}).age;
+  return { "Under 12": "kid", "12 to 14": "spurt", "15 to 17": "teen", "45 to 54": "master", "55+": "senior" }[a] || "adult";
+}
+const JUMPS = ["boxjump", "jumpsq", "broad", "bounds", "skater"];
 function buildPlan(p) {
   const g = p.gear || [];
   const eq = new Set(["body"]);
   if (g.includes("Full gym")) ["gym", "db", "bands", "bar", "medball", "cardio", "box"].forEach(x => eq.add(x));
   const GEAR = { "Dumbbells or kettlebells": "db", "Resistance bands": "bands", "Pull-up bar": "bar", "Medicine ball": "medball", "Rower, bike or ski erg": "cardio", "Box, bench or step": "box", "Pool or ocean swims": "pool" };
   for (const k in GEAR) if (g.includes(k)) eq.add(GEAR[k]);
-  const young = p.age === "Under 13", teen = p.age === "13 to 17", older = p.age === "60+" || p.age === "45 to 59";
-  if (young) { const pool = eq.has("pool"); eq.clear(); eq.add("body"); eq.add("bands"); if (pool) eq.add("pool"); }
+  const band = ageBand(p), young = band === "kid", spurt = band === "spurt", teen = band === "teen" || spurt, older = band === "master" || band === "senior", senior = band === "senior";
+  if (young) { const keep = ["body", "bands", "pool", "db"].filter(x => eq.has(x)); eq.clear(); keep.forEach(x => eq.add(x)); eq.add("body"); }
   const goals = new Set(p.goals || []), boost = pickBoosts(p);
-  if (older && !boost.includes("mobility")) boost.push("mobility");
+  if (older && !boost.includes("mobility")) boost.push("mobility"); if (older) boost.push("balance", "lowerPower"); if (spurt && !boost.includes("mobility")) boost.unshift("mobility");
   if (!(p.focus === "Just getting super fit")) boost.push(...breakBoost(p));
   const wk = (p.weak || "").toLowerCase();
   if (/breath|cardio|fitness|puff|stamina|engine/.test(wk)) boost.unshift("conditioning");
@@ -213,18 +220,19 @@ function buildPlan(p) {
       const fids = p.clipFocus.ids.filter(i => LIBBY[i] && eq.has(LIBBY[i][3]) && !(p.space?.avoid || []).includes(i));
       for (let k = 0; k < Math.min(2, fids.length); k++) {
         const id = fids[(wi * 2 + k) % fids.length]; if (used.has(id)) continue; used.add(id);
-        let [, name, , , sets, reps, rest, live, cue] = LIBBY[id]; if (beginner || young) sets = Math.max(2, sets - 1);
+        let [, name, , , sets, reps, rest, live, cue] = LIBBY[id]; if (beginner || young || spurt) sets = Math.max(2, sets - 1);
         ex.push([id, name, sets, reps, rest, live, cue]);
       }
     }
     for (const cat of type === "paddle" && !fit ? [] : slots) {
       if (ex.length >= n) break;
-      const opts = LIB.filter(x => x[0] !== "circuit" && x[2] === cat && eq.has(x[3]) && !used.has(x[0]) && !(p.space?.avoid || []).includes(x[0]) && !(young && x[9] === "power" && x[2] === "lowerStrength"));
+      const opts = LIB.filter(x => x[0] !== "circuit" && x[2] === cat && eq.has(x[3]) && !used.has(x[0]) && !(p.space?.avoid || []).includes(x[0]) && !(young && x[9] === "power" && x[2] === "lowerStrength") && !(senior && JUMPS.includes(x[0])) && !((spurt || young) && JUMPS.includes(x[0]) && ex.some(e => JUMPS.includes(e[0]))));
       if (!opts.length) continue;
       const pick = opts[(wi + ex.length) % opts.length]; used.add(pick[0]);
       let [id, name, , , sets, reps, rest, live, cue, kind] = pick;
-      if (beginner || young) sets = Math.max(2, sets - 1);
+      if (beginner || young || spurt) sets = Math.max(2, sets - 1);
       if (n <= 3) sets = Math.min(sets, 3);
+      if (young && pick[3] === "db") cue += " Light weight, with an adult watching.";
       if (goals.has("Build muscle") && kind !== "power" && /^\d+$/.test(reps)) reps = "8-12";
       if (teen && /^5$/.test(reps) && kind === "strength") reps = "8";
       ex.push([id, name, sets, reps, rest, live, cue]);
@@ -1788,6 +1796,7 @@ $("rback").onclick = () => { closeReplay(); $("summary").hidden = false; };
 
 /* ---------------- First-time welcome and setup ---------------- */
 let profile = store.get("sfc-profile", null);
+if (profile && AGE_OLD[profile.age]) { profile = { ...profile, age: AGE_OLD[profile.age] }; store.set("sfc-profile", profile); }
 const SKILLS = [
   ["Paddle out and push through or under whitewash", 0], ["Take off and ride straight to the beach", 0], ["Pop up using your knees", 0],
   ["Duck dive under bigger waves", 1], ["Take off on the shoulder and angle down the face", 1], ["Pop up in one move, no knees", 1], ["Trim to speed up and slow down", 1], ["Bottom turn and top turn, forehand and backhand", 1], ["Kick out the back to finish a ride", 1],
@@ -1806,7 +1815,7 @@ const START = ["New to surfing", "Catching green waves", "Surfing all over the w
 const OQ = [
   { k: "start", type: "start", title: "What do you want to work on?" },
   { k: "name", type: "text", title: "What should I call you?", ph: "Your first name" },
-  { k: "age", type: "one", title: "How old are you?", opts: ["Under 13", "13 to 17", "18 to 29", "30 to 44", "45 to 59", "60+"] },
+  { k: "age", type: "one", title: "How old are you?", opts: ["Under 12", "12 to 14", "15 to 17", "18 to 34", "35 to 44", "45 to 54", "55+"] },
   { k: "focus", surf: true, type: "one", title: "What are you training for?", opts: ["Better surfing", "Surfing and all-round fitness", "Just getting super fit"], note: "Pick 'Just getting super fit' if you're not chasing surf skills. Your plan becomes pure fitness: strength, engine and conditioning." },
   { k: "skills", surf: true, type: "rate", title: "How often can you do these?", opts: SKILLS.map(s => s[0]), note: "Be honest. This sets your level and your skill pathway." },
   { k: "comp", surf: true, type: "one", title: "Do you compete?", opts: COMP },
