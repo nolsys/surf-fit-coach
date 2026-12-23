@@ -17,7 +17,9 @@ const json = (o, cors, status = 200) => new Response(JSON.stringify(o), { status
 const img = du => { const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(du || ""); return m && m[2].length <= MAX_IMG ? { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } } : null; };
 const images = (list, max) => { const out = (Array.isArray(list) ? list : []).slice(0, max).map(img); return out.length && out.every(Boolean) ? out : null; };
 const str = (v, n = 400) => String(v ?? "").slice(0, n);
-const strArr = (s, n = 6) => ({ type: "array", items: { type: "string" }, maxItems: n });
+// The API's structured output doesn't accept maxItems, so the limit rides along unsent (non-enumerable) and is applied after.
+const strArr = (n = 6) => Object.defineProperty({ type: "array", items: { type: "string" } }, "max", { value: n });
+const cap = (schema, out) => { for (const [k, p] of Object.entries(schema.properties || {})) if (Array.isArray(out[k]) && p.max) out[k] = out[k].slice(0, p.max); return out; };
 const obj = props => ({ type: "object", properties: props, required: Object.keys(props), additionalProperties: false });
 
 // One structured call. Opus 5.5: thinking is always on, effort sets depth. Server-side fallback rescues a declined request.
@@ -32,7 +34,7 @@ async function ask(env, content, schema, effort = "medium") {
   if (res.stop_reason === "refusal") throw Object.assign(new Error("declined"), { status: 422 });
   if (res.stop_reason === "max_tokens") throw Object.assign(new Error("too long"), { status: 502 });
   const text = res.content.filter(b => b.type === "text").map(b => b.text).join("");
-  return JSON.parse(text);
+  return cap(schema, JSON.parse(text));
 }
 
 const ROUTES = {
