@@ -965,7 +965,7 @@ document.addEventListener("click", e => {
 
 function renderToday() {
   const p = PLAN[dayIdx], date = ymd(now);
-  let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${esc(C().name)}</b></span></button></header>
+  let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${C().solo ? "None" : esc(C().name)}</b></span></button></header>
   <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
   <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">Week ${cycleWeek()} ${CYCLE[cycleWeek() - 1][0]} · ${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${!p.rest ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="breathbtn">🌬 Breathwork</button><button class="btn ghost" id="paddlebtn">🏄 Paddle speed</button></div>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
   if (profile) h += cycleBar();
@@ -986,7 +986,7 @@ function renderToday() {
     const lastTxt = last ? `Last time (${esc(last.date.slice(5))}): <b>${last.sets.map(s => `${esc(s.w || "BW")}×${esc(s.r || "?")}`).join(", ")}</b>` : "";
     h += `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>${esc(name)}</h3><span class="tag">${sets} × ${esc(reps)}</span></div>
       <div class="muted">${esc(cue)} Rest ${rest}s.</div>
-      <div class="row">${liveFor(id, live) ? `<button class="btn coral" data-live="${liveFor(id, live)}">🎥 Coach me live</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(liveFor(id, live) || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">▶ Watch ${esc(C().name.split(" ").pop())}</button>` : `<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a>`}</div>
+      <div class="row">${liveFor(id, live) ? `<button class="btn coral" data-live="${liveFor(id, live)}">🎥 Coach me live</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(liveFor(id, live) || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">▶ Watch ${C().solo ? "demo" : esc(C().name.split(" ").pop())}</button>` : `<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a>`}</div>
       <div class="breathcue">🌬 <b>Breathing:</b> ${esc(breathFor(id))}</div>
       ${lastTxt ? `<div class="lasttime">${lastTxt}</div>` : ""}${tg ? `<div class="goal"><b>Today: ${tg.w ? esc(tg.w) + " kg × " : ""}${esc(tg.r)}</b>${esc(tg.why)}</div>` : ""}
       <div class="sets">${rows}</div></div>`;
@@ -1077,7 +1077,7 @@ function pickVoice() {
   const vs = (speechSynthesis.getVoices?.() || []).filter(v => /^en/i.test(v.lang));
   if (!vs.length) return null;
   const id = C().id, saved = store.get("sfc-voice-" + id, ""), mine = saved && vs.find(v => v.voiceURI === saved || v.name === saved);
-  return mine || voiceMap()?.[id] || vs[0];
+  return mine || voiceMap()?.[id] || voiceMap()?.tia || vs[0];
 }
 let _voice = null; // kept so older code that clears it still works; voices are now picked per mentor
 if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { _voiceMap = null; fillVoices(); };
@@ -1670,7 +1670,8 @@ function suggestMentor(a) {
 }
 function openPicker(first) {
   const src = ob && !ob.edit ? ob.a : profile, sug = src && (src.start || (src.goals || []).length || (src.improve || []).length) ? suggestMentor(src) : null;
-  pk = { id: (first && sug && !coachSel) ? sug.id : coachSel?.id || sug?.id || "tia", look: { ...(coachSel?.look || {}) }, first: !!first, sug };
+  const cur = coachSel?.id === "solo" ? null : coachSel?.id;
+  pk = { id: (first && sug && !cur) ? sug.id : cur || sug?.id || "tia", look: { ...(coachSel?.look || {}) }, first: !!first, sug };
   if (pk.id !== coachSel?.id) pk.look = {};
   $("picker").hidden = false; $("picker").scrollTop = 0; drawPicker();
 }
@@ -1679,6 +1680,7 @@ function drawPicker() {
   const sw = (k, vals) => `<div class="prow"><span>${{ hairColour: "Hair colour", skin: "Skin", suit: "Wetsuit" }[k]}</span><div class="sws">${vals.map(v => `<button class="sw" data-k="${k}" data-v="${v}" aria-label="${k} ${v}" aria-pressed="${look[k] === v}" style="background:${v}"></button>`).join("")}</div></div>`;
   const ch = (k, vals, label) => `<div class="prow"><span>${label}</span><div class="sws">${vals.map(v => `<button class="pchip" data-k="${k}" data-v="${v}" aria-pressed="${look[k] === v}">${v}</button>`).join("")}</div></div>`;
   $("picker").innerHTML = `<div class="pin"><div class="okicker">Wayfinder</div><h2>${pk.first ? "Pick your mentor." : "Your mentor."}</h2><p class="muted">They watch every rep, call your cues and cheer you on. Swap any time.</p>
+    <button class="btn ghost psolo" id="psolo" aria-pressed="${coachSel?.id === "solo"}">Train without a mentor</button>
     ${pk.sug ? `<div class="pmatch"><b>Best match for you: ${esc(coachById(pk.sug.id).name)}</b>${esc(coachById(pk.sug.id).name.split(" ").pop())} is ${esc(pk.sug.why)}.${pk.id !== pk.sug.id ? ` <button class="olink" data-coach="${pk.sug.id}" style="margin:0;display:inline">Pick ${esc(coachById(pk.sug.id).name)}</button>` : ""}</div>` : ""}
     <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><div class="tag">${esc(c.tag)}</div><p>${esc(c.desc)}</p><button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button></div></div>
     ${c.photos ? (c.photos.length > 1 ? `<div class="card"><div class="prow"><span>Look</span><div class="sws">${c.photos.map((p, i) => `<button class="sw" data-k="photo" data-v="${i}" aria-pressed="${+(look.photo || 0) === i}" style="width:56px;height:56px;background:url(${p}) ${(c.photoPos || [])[i] || "center"}/cover"></button>`).join("")}</div></div></div>` : "") : c.custom ? `<div class="card">${ch("hair", LOOK_OPTIONS.hair, "Hair")}${sw("hairColour", LOOK_OPTIONS.hairColour)}${sw("skin", LOOK_OPTIONS.skin)}${ch("build", LOOK_OPTIONS.build, "Build")}${sw("suit", LOOK_OPTIONS.suit)}</div>` : ""}
@@ -1692,6 +1694,7 @@ document.addEventListener("click", e => {
   if (b.id === "phear" && hasClips(["intro"], pk.id)) { playKeys(["intro"], pk.id); return; }
   if (b.id === "phear") { const keep = coachSel; coachSel = { id: pk.id, look: pk.look }; _voice = null; say(line(C(), "intro"), true); coachSel = keep; _voice = null; return; }
   if (b.id === "psave") { const first = pk.first; coachSel = { id: pk.id, look: pk.look }; store.set("sfc-coach", coachSel); _voice = null; $("picker").hidden = true; pk = null; render(); if (first && !profile) { if (!ob || ob.edit) ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; else { ob.step = 1; while (skipQ(ob.step)) ob.step++; } $("onb").hidden = false; $("onb").scrollTop = 0; drawOnb(); } say((profile?.name ? `Kia ora ${profile.name}. ` : "") + line(C(), "intro"), true); return; }
+  if (b.id === "psolo") { const first = pk.first; coachSel = { id: "solo" }; store.set("sfc-coach", coachSel); $("picker").hidden = true; pk = null; render(); if (first && !profile) { if (!ob || ob.edit) ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; else { ob.step = 1; while (skipQ(ob.step)) ob.step++; } $("onb").hidden = false; $("onb").scrollTop = 0; drawOnb(); } return; }
   if (b.id === "pclose") { $("picker").hidden = true; pk = null; }
   if (b.id === "pback") { $("picker").hidden = true; pk = null; if (ob) { ob.step = 0; $("onb").hidden = false; drawOnb(); } }
 });
@@ -1909,7 +1912,7 @@ function showSummary() {
     ${fitOnly(p) ? `<div class="card"><div class="muted">Your focus</div><div class="big" style="font-size:34px">Get super fit</div><p style="margin:8px 0 0">Strength, power and a big engine. You can add surf skills any time.</p></div>` : `<div class="card"><div class="muted">Surf level</div><div class="big" style="font-size:34px">${esc(p.level)}</div>${p.level !== p.skillLevel ? `<div class="muted">Skills: ${esc(p.skillLevel)}</div>` : ""}${p.age === "13 to 17" ? `<div class="muted">For school surfing, that's around NCEA ${esc(p.ncea)}</div>` : ""}
       ${next.length ? `<p style="margin:10px 0 4px"><b>Next skills to unlock</b></p><ul style="margin:0;padding-left:18px">${next.map(s => `<li>${esc(s[0])}</li>`).join("")}</ul>` : `<p>You've ticked every skill on the pathway. Now it's about sharpening it under pressure: heat strategy, wave selection and power.</p>`}</div>`}
     ${!fitOnly(p) && (p.improve || []).length ? `<div class="card"><div class="muted">Working on</div><p style="margin:6px 0 0">${esc(p.improve.join(", "))}</p></div>` : ""}<div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${p.length ? ", " + esc(p.length) + " a session" : ""}${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase().replace("get super fit", "getting super fit").replace("get leaner", "getting leaner")) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}${(p.board || []).length ? " Rides: " + esc(p.board.join(", ").toLowerCase()) + "." : ""}${p.breaks ? " Home breaks: " + esc(p.breaks) + "." : ""}</p></div>
-    <button class="btn coral obig" id="odone">Start training with ${esc(C().name)}</button></div>`;
+    <button class="btn coral obig" id="odone">${C().solo ? "Start training" : `Start training with ${esc(C().name)}`}</button></div>`;
   ob = { step: OQ.length, a: {} };
   say(line(C(), "go"), true);
 }

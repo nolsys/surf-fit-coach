@@ -120,7 +120,24 @@ export const COACHES = [
   }
 ];
 
-export const coachById = id => COACHES.find(c => c.id === id) || COACHES[0];
+// Training without a mentor: plain cues, no character. Not in COACHES, so it isn't a mentor in the picker grid.
+export const SOLO = {
+  id: "solo", name: "Wayfinder", tag: "No mentor", solo: true,
+  desc: "Just the plan, the timer and plain form cues. No mentor character.",
+  voice: { pitch: 1, rate: 1, gender: "f" },
+  look: {},
+  lines: {
+    intro: "Set the phone up side on and step back. I'll count your reps and call your form.",
+    go: "Go.",
+    praise: ["Good rep", "Clean", "Good", "Nice"],
+    nearly: "Nearly.",
+    setDone: "Set {n} done. Rest and reset.",
+    summaryClean: "{reps} reps, all clean.",
+    summaryIssue: "{reps} reps, {score} percent clean. Main thing to fix: {issue}. {cause}",
+    faults: { shallow: "Sit deeper", lean: "Chest up", heels: "Heels down", knees: "Knees out", slow: "Drive up faster", sag: "Squeeze your glutes", pike: "Hips down", halfRep: "Full range", slowPop: "Faster pop-up", narrow: "Wider feet", stiff: "Soft knees", hunch: "Eyes up, chest up" }
+  }
+};
+export const coachById = id => id === "solo" ? SOLO : COACHES.find(c => c.id === id) || COACHES[0];
 const pick = a => a[Math.floor(Math.random() * a.length)];
 export function line(c, key, vars = {}, faultKey) {
   let t = key === "praise" ? pick(c.lines.praise) : key === "fault" ? (c.lines.faults[faultKey] || "") : (c.lines[key] || "");
@@ -130,6 +147,7 @@ export function line(c, key, vars = {}, faultKey) {
 // Avatars: moody duotone portrait tiles, faceless silhouettes with rim light (no cartoon faces).
 const TINT = { tia: "#0f3b4a", kai: "#1b2f4a", dave: "#3a2c18", aroha: "#163a2e", nutz: "#3a2312", sarge: "#22303a", unit7: "#33161a" };
 export function avatar(c, look) {
+  if (c.solo) return `<svg viewBox="0 0 120 120" width="100%" height="100%" role="img" aria-label="No mentor"><rect width="120" height="120" fill="#0c1b2a"/><path d="M14 72 Q34 50 54 72 T94 72 T114 66" fill="none" stroke="#ff5a36" stroke-width="7" stroke-linecap="round"/><path d="M14 90 Q34 70 54 90 T94 90 T114 84" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="5" stroke-linecap="round"/></svg>`;
   const L = { ...(c.look || {}), ...(look || {}) };
   if (c.photos && c.photos.length) { const p = c.photos[Math.min(+(L.photo || 0), c.photos.length - 1)]; const i = Math.min(+(L.photo || 0), c.photos.length - 1), pos = (c.photoPos || [])[i] || "center"; return `<img src="${p}" alt="${c.name}" style="width:100%;height:100%;object-fit:cover;object-position:${pos};display:block">`; }
   const id = "g" + c.id + Math.random().toString(36).slice(2, 7);
