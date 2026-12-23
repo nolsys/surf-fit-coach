@@ -997,7 +997,7 @@ function renderCoachTab() {
   return `<header><div><h1>Live coach</h1><div class="sub">Prop your phone up, step back, and lift. The coach watches and talks.</div></div></header>
   <div class="card"><h3>Pick a movement</h3><div class="muted">Every exercise in your plan has a live coach. Cardio pieces use a talking interval timer.</div>
   <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(LIVE).map(([k, n]) => `<button class="btn ${k.startsWith("t_") ? "ghost" : ""}" data-live="${k}">${esc(n)}</button>`).join("")}</div></div>
-  <div class="card"><h3>Coach voice</h3><div class="muted">Pick the voice that sounds best to you. Voices you download in iPhone Settings, Accessibility, Read &amp; Speak, Voices show up here.</div>
+  <div class="card"><h3>Coach voice</h3><div class="muted">Each mentor has their own voice. Pick a different one for your mentor here if you like. Voices you download in iPhone Settings, Accessibility, Read &amp; Speak, Voices show up here.</div>
   <div class="row"><select id="vsel" aria-label="Coach voice" style="height:44px;border-radius:10px;font:600 16px Barlow;padding:0 10px;flex:1;min-width:0"></select><button class="btn" id="vtest">Test</button></div></div>
   <p class="note">The coach is a guide based on body angles from your camera, not a medical assessment. Video stays on your phone.</p>`;
 }
@@ -1050,21 +1050,38 @@ document.addEventListener("click", e => {
 
 /* ---------------- Voice ---------------- */
 let lastSaid = 0;
-// Pick the warmest-sounding voice the phone has: enhanced/premium/natural English voices first, Kiwi/Aussie accents preferred.
-let _voice = null;
-function pickVoice() {
-  if (_voice) return _voice;
+// Each mentor gets their own voice from the ones the phone has: the best-sounding English voices are shared out
+// so no two mentors sound the same (where the phone has enough voices), matched by gender and a preferred accent.
+const VOICE_ACCENT = { tia: /NZ|AU/, kai: /AU|NZ/, dave: /NZ|AU|GB/, aroha: /NZ|IE|GB|AU/, nutz: /US/, sarge: /GB|IE/, unit7: /GB|US/ };
+const F_NAMES = /karen|catherine|samantha|ava|serena|moira|susan|kathy|tessa|fiona|female|zoe|allison|victoria|kate|martha|nicky|joelle|shelley|sandy|flo|grandma|libby|sonia|hazel|natasha|isla|aria|emma|jenny|sara|olivia/i;
+const M_NAMES = /lee|daniel|gordon|aaron|arthur|oliver|tom|fred|male|rishi|evan|nathan|alex|james|reed|rocko|eddy|grandpa|ralph|thomas|george|ryan|william|guy|brian|liam|noah|mitchell/i;
+const isF = v => F_NAMES.test(v.name), isM = v => !isF(v) && M_NAMES.test(v.name);
+let _voiceMap = null;
+function voiceMap() {
+  if (_voiceMap) return _voiceMap;
   const vs = (speechSynthesis.getVoices?.() || []).filter(v => /^en/i.test(v.lang));
   if (!vs.length) return null;
-  const saved = store.get("sfc-voice", ""); const mine = saved && vs.find(v => v.voiceURI === saved || v.name === saved);
-  if (mine) return (_voice = mine);
-  const score = v => (/premium|enhanced|natural|neural/i.test(v.name) ? 10 : 0) + (/en[-_](NZ|AU)/i.test(v.lang) ? 4 : 0)
-    + (/karen|catherine|lee|samantha|ava|serena|moira|daniel|google uk english female/i.test(v.name) ? 3 : 0) + ((C().voice.gender === "f" ? /karen|catherine|samantha|ava|serena|moira|susan|kathy|tessa|fiona|karen|female|zoe|allison/i : /lee|daniel|gordon|aaron|arthur|oliver|tom|fred|male|rishi|evan|nathan/i).test(v.name) ? 6 : 0) + (/compact|eloquence|fred|albert|zarvox|whisper|bad news|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|wobble/i.test(v.name) ? -20 : 0);
-  _voice = vs.sort((a, b) => score(b) - score(a))[0];
-  return _voice;
+  const quality = v => (/premium|enhanced|natural|neural/i.test(v.name) ? 10 : 0) + (/en[-_](NZ|AU)/i.test(v.lang) ? 2 : 0)
+    + (/compact|eloquence|albert|zarvox|whisper|bad news|good news|bahh|junior|bells|boing|bubbles|cellos|jester|organ|superstar|trinoids|wobble/i.test(v.name) ? -20 : 0)
+    + (/grandma|grandpa/i.test(v.name) ? -4 : 0);
+  const used = new Map(); _voiceMap = {};
+  for (const c of COACHES) {
+    const f = c.voice?.gender === "f", acc = VOICE_ACCENT[c.id];
+    const score = v => quality(v) + ((f ? isF(v) : isM(v)) ? 8 : (f ? isM(v) : isF(v)) ? -8 : 0) + (acc && acc.test(v.lang) ? 4 : 0) - 12 * (used.get(v.voiceURI) || 0);
+    const best = [...vs].sort((a, b) => score(b) - score(a))[0];
+    _voiceMap[c.id] = best; used.set(best.voiceURI, (used.get(best.voiceURI) || 0) + 1);
+  }
+  return _voiceMap;
 }
-if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { _voice = null; fillVoices(); };
-document.addEventListener("change", e => { if (e.target.id === "vsel" || e.target.id === "vsel2") { store.set("sfc-voice", e.target.value); _voice = null; say("Nice one. Chest up. Sweet as.", true); } });
+function pickVoice() {
+  const vs = (speechSynthesis.getVoices?.() || []).filter(v => /^en/i.test(v.lang));
+  if (!vs.length) return null;
+  const id = C().id, saved = store.get("sfc-voice-" + id, ""), mine = saved && vs.find(v => v.voiceURI === saved || v.name === saved);
+  return mine || voiceMap()?.[id] || vs[0];
+}
+let _voice = null; // kept so older code that clears it still works; voices are now picked per mentor
+if ("speechSynthesis" in window) speechSynthesis.onvoiceschanged = () => { _voiceMap = null; fillVoices(); };
+document.addEventListener("change", e => { if (e.target.id === "vsel" || e.target.id === "vsel2") { store.set("sfc-voice-" + C().id, e.target.value); say("Nice one. Chest up. Sweet as.", true); } });
 document.addEventListener("click", e => { if (e.target.id === "vtest") say("Nice one. Chest up. Sweet as, that was a great set.", true); });
 const PRAISE = ["Nice one", "Good rep", "Lovely", "That's it", "Sweet as", "Nailed it"];
 const praise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
