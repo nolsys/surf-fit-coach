@@ -44,7 +44,7 @@ function sayK(keys, text, force) { if (hasClips(keys)) { try { speechSynthesis.c
 /* ---------------- Plan ---------------- */
 // [id, name, sets, reps, rest seconds, live coach key or null, cue]
 // AI coach server (see worker/README.md). Leave empty until it's deployed; then gear photos, space scans and clip feedback switch on.
-const AI_API = "";
+const AI_API = "https://wayfinder-ai-coach.nolanhnz.workers.dev";
 const GEAR_API = AI_API ? AI_API + "/gear" : "";
 async function readGear(dataUrl) {
   if (!GEAR_API || !ob) return;
