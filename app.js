@@ -149,6 +149,7 @@ const LIB = [
   ["lbpivot","Step-back pivot drill","longboard","body",3,"6/side",30,null,"Step back to the tail, sink low, swing the shoulders to pivot, step forward again. Smooth, no rush.","strength"],
  ["ankle","Knee-to-wall ankle mobility","mobility","body",2,"10/side",30,null,"Drive the knee past the toes, heel down.","strength"],
  ["hipopen","90/90 hip switches","mobility","body",2,"8/side",30,null,"Open hips for low stances.","strength"],
+ ["floorrise","Floor sit-down and stand-up","mobility","body",2,"5",45,null,"Cross your feet, lower yourself to sit on the floor, then stand back up. Use a hand, a knee or a chair when you need to, and fewer over time. A pop-up skill for life. Skip it if your hips or knees hurt.","strength"],
  ["tspine","Thoracic rotations","mobility","body",2,"10/side",30,null,"Rotation for turns and paddling.","strength"],
  ["circuit","Finisher: swings, burpees, mountain climbers","conditioning","body",1,"10 min",60,null,"40 s on, 20 s off.","power"],
  ["burpee","Burpees","conditioning","body",4,"10",45,null,"Chest to floor, jump at the top.","power"],
