@@ -69,7 +69,7 @@ const BY_ID = {
   splitsq: "lunge", lunge: "lunge", rdl: "hinge", trapdl: "trapdl", sldl: "sldl", kbswing: "swing", pushup: "pushup", expush: "expush", dbpress: "press", incline: "press", bandpress: "bandpress",
   pullup: "pullup", pullup2: "pullup", latpd: "pullup", dbrow: "row", row: "row", bandrow: "bandrow", invrow: "bandrow", facepull: "facepull", lateral: "raise", popup: "popup", popupburpee: "popup",
   burpee: "burpee", circuit: "burpee", climber: "climber", medslam: "slam", slam: "slam", rotthrow: "rotate", chop: "rotate", russian: "russian", tspine: "tspine", hipopen: "hip9090",
-  plank: "plank", copen: "plank", deadbug: "deadbug", kneeraise: "kneeraise", slbalance: "balance", calf: "calf", paddlepull: "paddle", swimmer: "paddle", ankle: "ankle", crossstep: "walk",
+  plank: "plank", copen: "plank", deadbug: "deadbug", kneeraise: "kneeraise", slbalance: "balance", slbalanceec: "balance", calf: "calf", paddlepull: "paddle", swimmer: "paddle", ankle: "ankle", crossstep: "walk",
   rowerg: "rower", bikeint: "bike", sled: "sled", zone2: "jog", dbcomplex: "complex"
 };
 export const demoFor = (id, live) => BY_ID[id] || ({ squat: "squat", hinge: "hinge", pushup: "pushup", popup: "popup" })[live] || null;

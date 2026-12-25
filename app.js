@@ -139,6 +139,7 @@ const LIB = [
  ["kneeraise","Hanging knee raises","core","bar",3,"12",45,null,"Curl the hips up, no swinging.","strength"],
  ["copen","Copenhagen plank","core","body",3,"20 s/side",45,null,"Inner thigh strength for carves.","strength"],
  ["slbalance","Single-leg balance reach","balance","body",3,"8/side",30,null,"Stay tall, reach long. Board control.","strength"],
+ ["slbalanceec","Single-leg balance, eyes closed","balance","body",3,"20-30 s/side",30,null,"Stand beside a wall or bench. Lift one foot, settle, then close your eyes. Touch the wall when you wobble. Steadier ankles and fewer rolled ankles.","strength"],
  ["crossstep","Cross-step footwork drill","balance","body",3,"60 s",30,null,"Walk a taped line without looking down.","strength"],
  ["calf","Single-leg calf raises","balance","body",3,"12/side",45,null,"Full stretch, pause at the top. Ankle strength.","strength"],
   ["lbcross","Longboard cross-step walk","longboard","body",3,"6 lengths",30,null,"Tape a 9 ft board on the floor. Cross one foot over the other to the nose, then back. Eyes ahead, soft knees, quiet arms.","strength"],
@@ -258,7 +259,7 @@ const EXLIVE = { goblet: "squat", backsq: "squat", bwsquat: "squat", bandsq: "sq
   splitsq: "lunge", lunge: "lunge", rdl: "hinge", trapdl: "hinge", sldl: "hinge", kbswing: "swing", pushup: "pushup", expush: "pushup", dbpress: "press", incline: "press", bandpress: "press",
   pullup: "pull", pullup2: "pull", latpd: "pull", dbrow: "pull", row: "pull", bandrow: "pull", invrow: "pull", facepull: "pull", lateral: "raise", popup: "popup", popupburpee: "popup",
   burpee: "burpee", climber: "climber", medslam: "slam", slam: "slam", rotthrow: "rotate", chop: "rotate", russian: "rotate", tspine: "rotate", hipopen: "hip9090", plank: "plank", copen: "plank",
-  deadbug: "deadbug", kneeraise: "kneeraise", slbalance: "balance", calf: "calf", paddlepull: "paddle", swimmer: "paddle", ankle: "ankle", crossstep: "t_steps", lbcross: "t_steps", dropknee: "lunge", soleus: "calf", hang5: "balance",
+  deadbug: "deadbug", kneeraise: "kneeraise", slbalance: "balance", slbalanceec: "balance", calf: "calf", paddlepull: "paddle", swimmer: "paddle", ankle: "ankle", crossstep: "t_steps", lbcross: "t_steps", dropknee: "lunge", soleus: "calf", hang5: "balance",
   chinup: "pull", pronepd: "pull", incrow: "pull", strarm: "pull", cobra: "paddle", bandburst: "t_burst", skierg: "t_tabata",
   rowerg: "t_row", bikeint: "t_sprint", sled: "t_sled", circuit: "t_circuit", zone2: "t_zone2", dbcomplex: "t_complex" };
 const liveFor = (id, given) => EXLIVE[id] || given || null;
