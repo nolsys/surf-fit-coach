@@ -103,6 +103,7 @@ const LIB = [
  ["sldl","Single-leg RDL","lowerStrength","body",3,"8/side",60,"hinge","Balance and hamstrings.","strength"],
  ["bwsquat","Tempo bodyweight squat","lowerStrength","body",3,"15",45,"squat","3 seconds down, fast up.","size"],
  ["bandsq","Banded squat","lowerStrength","bands",3,"15",45,"squat","Push the knees out against the band.","size"],
+ ["wallsit","Wall sit","lowerStrength","body",3,"30-45 s",45,null,"Back flat on the wall, feet out in front, knees over ankles. Slide down only as far as feels OK, then hold. Legs that last in a low stance, and kind to sore knees. Come up a little if a knee hurts.","strength"],
  ["pullup","Pull-ups","upperPull","bar",4,"6-8",90,null,"Full hang to chin over bar. Paddle power.","strength"],
  ["latpd","Lat pulldown","upperPull","gym",4,"8-12",75,null,"Pull elbows to ribs.","size"],
  ["dbrow","Dumbbell row","upperPull","db",3,"10",60,null,"Pull to the hip.","size"],
