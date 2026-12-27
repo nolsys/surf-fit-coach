@@ -114,7 +114,7 @@ const LIB = [
  ["incline","Incline dumbbell press","upperPush","db",3,"10",60,null,"Upper chest.","size"],
  ["bandpress","Band chest press","upperPush","bands",3,"15",45,null,"Punch forward, slow return.","size"],
  ["paddlepull","Band paddle pulls","paddle","bands",3,"60 s",45,null,"Lie face down, alternate arms like paddling.","strength"],
- ["swimmer","Prone swimmers","paddle","body",3,"12",45,null,"Lift chest, sweep arms like a stroke.","strength"],
+ ["swimmer","Prone swimmers","paddle","body",3,"12",45,null,"Lift your chest, eyes on the floor just ahead so your neck stays long. Reach long in front, then sweep back to the hips like a stroke.","strength"],
  ["facepull","Band pull-aparts and face pulls","paddle","bands",3,"15",45,null,"Shoulder health for paddling.","size"],
  ["rowerg","Row intervals","paddle","cardio",1,"10 min",60,null,"30 s hard, 30 s easy.","strength"],
  ["chinup","Chin-ups","paddle","bar",4,"6-10",90,null,"Full hang to chest at the bar. The base of paddle strength.","strength"],
