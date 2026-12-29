@@ -334,7 +334,7 @@ function cycleBar() {
 
 /* ---------------- Warm-ups, ticked off move by move ---------------- */
 const WARM_LOWER = [["Easy bike or skipping", "3 min"], ["Leg swings, front and side", "10/side"], ["Hip openers (90/90 switches)", "8/side"], ["Glute bridges", "12"], ["Bodyweight squats", "10"], ["Walking lunges with a twist", "6/side"], ["Pogo hops", "2 x 10"], ["Practice jumps at half effort", "3"]];
-const WARM_UPPER = [["Row or skipping", "3 min"], ["Arm circles, forward and back", "10 each"], ["Band pull-aparts", "15"], ["Band shoulder dislocates", "10"], ["Cat-cow", "8"], ["Scap push-ups", "10"], ["Easy push-ups", "8"], ["Light med ball throws", "5"]];
+const WARM_UPPER = [["Row or skipping", "3 min"], ["Arm circles, forward and back", "10 each"], ["Band pull-aparts", "15"], ["Band external rotation, elbow at your side", "10/side"], ["Band shoulder dislocates", "10"], ["Cat-cow", "8"], ["Scap push-ups", "10"], ["Easy push-ups", "8"], ["Light med ball throws", "5"]];
 const WARMD = store.get("sfc-warm", {});
 const warmFor = p => /upper|paddle|pull/i.test(p.name) ? WARM_UPPER : WARM_LOWER;
 function warmCard(p) {
