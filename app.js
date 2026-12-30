@@ -64,7 +64,7 @@ let PLAN = [
     ["boxjump", "Box jumps or jump squats", 4, "5", 90, "squat", "Land soft, full reset each rep."],
     ["squat", "Back squat or trap bar deadlift", 4, "5", 120, "squat", "Heavy. Drive up fast."],
     ["lunge", "Walking lunges", 3, "10/side", 60, null, "Long stride, chest up."],
-    ["rdl", "Romanian deadlift", 3, "10", 60, "hinge", "Hinge, soft knees, flat back."]] },
+    ["rdl", "Romanian deadlift", 3, "10", 60, "hinge", "Hinge, soft knees, flat back. Lower until you feel a big hamstring stretch, then drive the hips through. Flexibility and strength in one."]] },
   { d: "Tue", name: "Upper power + paddle", ex: [
     ["slam", "Med ball slams", 4, "5", 60, null, "Reach tall, slam hard."],
     ["expush", "Explosive push-ups", 4, "5", 60, "pushup", "Hands leave the floor."],
@@ -75,7 +75,7 @@ let PLAN = [
   { d: "Thu", name: "Lower + rotation", ex: [
     ["broad", "Broad jumps", 4, "5", 90, null, "Stick the landing."],
     ["popup", "Surf pop-ups", 3, "8", 60, "popup", "Snap to stance, chest up."],
-    ["goblet", "Goblet squat", 3, "10", 60, "squat", "Sit deep between the knees."],
+    ["goblet", "Goblet squat", 3, "10", 60, "squat", "Sit deep between the knees, as low as you can control. Full-depth reps build hip and ankle mobility as well as strength."],
     ["sldl", "Single-leg RDL", 3, "8/side", 60, "hinge", "Balance and hamstrings."],
     ["chop", "Cable woodchops", 3, "10/side", 45, null, "Rotate through the trunk."]] },
   { d: "Fri", name: "Upper size", ex: [
@@ -97,9 +97,9 @@ const LIB = [
  ["kbswing","Kettlebell swings","lowerPower","db",4,"12",60,"hinge","Snap the hips, arms just guide.","power"],
  ["trapdl","Trap bar deadlift","lowerStrength","gym",4,"5",120,"hinge","Heavy. Drive up fast.","strength"],
  ["backsq","Back squat","lowerStrength","gym",4,"5",120,"squat","Brace, sit deep, drive up.","strength"],
- ["goblet","Goblet squat","lowerStrength","db",3,"10",60,"squat","Sit deep between the knees.","size"],
+ ["goblet","Goblet squat","lowerStrength","db",3,"10",60,"squat","Sit deep between the knees, as low as you can control. Full-depth reps build hip and ankle mobility as well as strength.","size"],
  ["splitsq","Bulgarian split squat","lowerStrength","db",3,"8/side",60,null,"Front knee tracks over toes. Bottom-turn strength.","strength"],
- ["rdl","Romanian deadlift","lowerStrength","db",3,"10",60,"hinge","Hinge, soft knees, flat back.","size"],
+ ["rdl","Romanian deadlift","lowerStrength","db",3,"10",60,"hinge","Hinge, soft knees, flat back. Lower until you feel a big hamstring stretch, then drive the hips through. Flexibility and strength in one.","size"],
  ["sldl","Single-leg RDL","lowerStrength","body",3,"8/side",60,"hinge","Balance and hamstrings.","strength"],
  ["bwsquat","Tempo bodyweight squat","lowerStrength","body",3,"15",45,"squat","3 seconds down, fast up.","size"],
  ["bandsq","Banded squat","lowerStrength","bands",3,"15",45,"squat","Push the knees out against the band.","size"],
