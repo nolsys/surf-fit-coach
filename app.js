@@ -239,6 +239,7 @@ function buildPlan(p) {
       if (beginner || young || spurt) sets = Math.max(2, sets - 1);
       if (n <= 3) sets = Math.min(sets, 3);
       if (young && pick[3] === "db") cue += " Light weight, with an adult watching.";
+      if ((young || teen) && ["superman", "cobra", "swimmer"].includes(id)) cue += " Stop if arching hurts your low back, and tell a parent or coach if it keeps hurting.";
       if (goals.has("Build muscle") && kind !== "power" && /^\d+$/.test(reps)) reps = "8-12";
       if (teen && /^5$/.test(reps) && kind === "strength") reps = "8";
       ex.push([id, name, sets, reps, rest, live, cue]);
