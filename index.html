@@ -99,7 +99,7 @@ nav.tabs button[aria-current=true]{color:var(--sea)}
 .oback{margin:4px 0 0;text-align:left;text-decoration:none}
 .oqt{font-size:clamp(25px,6.6vw,32px);font-weight:800;text-transform:uppercase;margin:8px 0 10px;line-height:1.02}
 .oopts{display:grid;gap:6px}
-.osub{margin:-4px 0 0;font-size:13px}
+.osub{margin:8px 0 10px;font-size:13px}
 .otop{display:flex;justify-content:space-between;align-items:center}
 .osec{margin:12px 0 7px;font:700 12px Barlow;letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
 .otags{display:flex;flex-wrap:wrap;gap:6px}
@@ -119,7 +119,6 @@ span.otag{display:inline-flex;align-items:center;min-height:30px;padding:4px 12p
 .omentor .cav{width:32px;height:32px;border-radius:50%;overflow:hidden}
 .onum{display:flex;align-items:center;gap:10px}.onum .oin{max-width:160px}.onum span{font-weight:700;color:var(--mute)}
 .oopt{line-height:1.25;padding-block:8px}
-.ophotos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.ophotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
 .oadd{display:grid;place-items:center;aspect-ratio:1;border:1px dashed var(--line);border-radius:8px;color:var(--mute);font-weight:700;cursor:pointer;text-align:center;padding:6px}
 .oopts.chks{gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .oopt.chk{min-height:40px;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;background:var(--card);font:500 15px/1.3 Barlow;display:flex;align-items:center;gap:12px;padding:8px 14px}
@@ -184,6 +183,8 @@ header .coachchip .cav{width:32px;height:32px;border-radius:50%;overflow:hidden}
 .tile::after{content:"";position:absolute;right:14px;top:50%;width:7px;height:7px;margin-top:-5px;border:solid var(--mute);border-width:2px 2px 0 0;transform:rotate(45deg)}
 .tile[aria-expanded=true]{border-color:var(--coral)}.tile[aria-expanded=true]::after{transform:rotate(135deg)}
 .panel .cycle{margin:0}
+@media(max-width:699px){.tile:last-child:nth-child(odd){grid-column:1/-1}}
+.osnap{display:inline-block;padding:10px 0 4px;color:var(--mute);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @media(min-width:700px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* rest timer, breathing and targets */
 body.hasbar .wrap{padding-bottom:130px}
