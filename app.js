@@ -14,9 +14,14 @@ const SURF_COACH = false;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// Opening the app with #first-page on the address always starts at the welcome screen, like a brand new person.
+// It keeps its answers in memory only and has no account, so what's saved on the phone is never read, changed or synced.
+const FRESH = location.hash === "#first-page", tryOut = new Map();
+addEventListener("hashchange", () => { if (FRESH !== (location.hash === "#first-page")) location.reload(); });
+const acctOn = () => !FRESH && acct.enabled();
 const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (acct.SYNC_KEYS.includes(k)) { try { localStorage.setItem("sfc-updated", String(Date.now())); } catch {} queuePush(); } }
+  get(k, d) { if (FRESH) return tryOut.has(k) ? JSON.parse(tryOut.get(k)) : d; try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { if (FRESH) { tryOut.set(k, JSON.stringify(v)); return; } try { localStorage.setItem(k, JSON.stringify(v)); } catch {} if (acct.SYNC_KEYS.includes(k)) { try { localStorage.setItem("sfc-updated", String(Date.now())); } catch {} queuePush(); } }
 };
 /* ---------------- Account and cloud save ---------------- */
 let acctUser = null, pushT = 0, acc = null;
@@ -339,13 +344,13 @@ function cycleBar() {
 }
 
 /* ---------------- Warm-ups, ticked off move by move ---------------- */
-const WARM_LOWER = [["Easy bike or skipping", "3 min"], ["Leg swings, front and side", "10/side"], ["Hip openers (90/90 switches)", "8/side"], ["Glute bridges", "12"], ["Bodyweight squats", "10"], ["Walking lunges with a twist", "6/side"], ["Pogo hops", "2 x 10"], ["Practice jumps at half effort", "3"]];
+const WARM_LOWER = [["Knees-up jog on the spot, or skipping", "3 min"], ["Leg swings, front and side", "10/side"], ["Hip openers (90/90 switches)", "8/side"], ["Glute bridges", "12"], ["Bodyweight squats", "10"], ["Walking lunges with a twist", "6/side"], ["Pogo hops", "2 x 10"], ["Practice jumps at half effort", "3"]];
 const WARM_UPPER = [["Row or skipping", "3 min"], ["Arm circles, forward and back", "10 each"], ["Band pull-aparts", "15"], ["Band shoulder dislocates", "10"], ["Cat-cow", "8"], ["Scap push-ups", "10"], ["Easy push-ups", "8"], ["Light med ball throws", "5"]];
 const WARMD = store.get("sfc-warm", {});
 const warmFor = p => /upper|paddle|pull/i.test(p.name) ? WARM_UPPER : WARM_LOWER;
 function warmCard(p) {
   const wu = warmFor(p), key = ymd(now) + "_" + p.d, done = new Set(WARMD[key] || []);
-  return `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>Warm-up</h3><span class="tag">${done.size}/${wu.length} · about 8 min</span></div><div class="muted">Move easy, then build speed. Tap each one as you go.</div><div class="wl">${wu.map((w, j) => `<button class="wi" data-warm="${esc(key)}" data-j="${j}" aria-pressed="${done.has(j)}"><span>${esc(w[0])}</span><b>${esc(w[1])}</b></button>`).join("")}</div></div>`;
+  return fold("warm", "Warm-up", done.size ? `${done.size}/${wu.length}${done.size >= wu.length ? " ✓" : " done"}` : "8 min", () => `<div class="muted">Move easy, then build speed. Tap each one as you go.</div><div class="wl">${wu.map((w, j) => `<button class="wi" data-warm="${esc(key)}" data-j="${j}" aria-pressed="${done.has(j)}"><span>${esc(w[0])}</span><b>${esc(w[1])}</b></button>`).join("")}</div>`, done.size >= wu.length);
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -448,9 +453,8 @@ function goalsCard() {
   const picks = [...(profile.goals || []), ...(fitOnly(profile) ? [] : (profile.improve || []).filter(x => SURF_COACH || GYM_MOVES.includes(x)))];
   if (!picks.length) return "";
   const extra = pickBoosts(profile).map(k => BOOST_WORDS[k]).filter(Boolean), work = !SURF_COACH || fitOnly(profile) ? [] : PATH.work.map(modById).filter(Boolean);
-  return `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>Built around your goals</h3><button class="olink" id="editgoals" style="margin:0">Change</button></div>
-    <div class="otags" style="margin-top:8px">${picks.slice(0, 8).map(x => `<span class="otag on">${esc(x)}</span>`).join("")}${picks.length > 8 ? `<span class="otag">+${picks.length - 8} more</span>` : ""}</div>
-    <div class="muted" style="margin-top:10px">${extra.length ? `Your workouts add extra ${esc(extra.slice(0, 3).join(", "))} work.` : "Your workouts are balanced across strength, power and engine."}${work.length ? ` Your Pathway is working on ${esc(work.map(m => m.n).join(", "))}.` : ""}</div></div>`;
+  return panelTile("goals", "Your goals", esc(picks[0]) + (picks.length > 1 ? ` +${picks.length - 1}` : ""), () => `<div class="otags">${picks.slice(0, 8).map(x => `<span class="otag on">${esc(x)}</span>`).join("")}${picks.length > 8 ? `<span class="otag">+${picks.length - 8} more</span>` : ""}</div>
+    <div class="muted" style="margin-top:10px">${extra.length ? `Your workouts add extra ${esc(extra.slice(0, 3).join(", "))} work.` : "Your workouts are balanced across strength, power and engine."}${work.length ? ` Your Pathway is working on ${esc(work.map(m => m.n).join(", "))}.` : ""}</div><div class="row"><button class="btn ghost" id="editgoals">Change my goals</button></div>`);
 }
 // Starting grade for each Skills module from the setup self-rating ("Every time" counts)
 function seedLevels(p) {
@@ -621,8 +625,8 @@ function reviewCard(id) {
 function spaceCard() {
   if (!AI_API || !profile) return "";
   const sp = profile.space;
-  return `<div class="card"><h3>Fit workouts to your space</h3><div class="muted">${sp ? `Fitted ${esc(sp.d)}: ${sp.avoid.length ? sp.avoid.length + " exercises swapped out" : "nothing needed swapping"}${sp.ceiling === "low" ? ", low ceiling" : ""}${sp.floor === "small" ? ", small floor" : ""}.` : "Take a photo or short video of where you train and your gear. Workouts that won't fit get swapped."}</div>
-  ${sp?.notes?.length ? `<ul>${sp.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}<div class="row"><label class="btn ghost" style="display:inline-flex;align-items:center">📷 ${sp ? "Scan again" : "Scan my space"}<input type="file" accept="image/*,video/*" id="roomin" hidden></label>${sp ? `<button class="btn ghost" id="roomclear">Undo</button>` : ""}</div><div id="roommsg" class="muted" style="margin-top:6px"></div></div>`;
+  return panelTile("space", "Space and gear", sp ? "Fitted to my space" : "Scan my space", () => `<div class="muted">${sp ? `Fitted ${esc(sp.d)}: ${sp.avoid.length ? sp.avoid.length + " exercises swapped out" : "nothing needed swapping"}${sp.ceiling === "low" ? ", low ceiling" : ""}${sp.floor === "small" ? ", small floor" : ""}.` : "Take a photo or short video of where you train and your gear. Workouts that won't fit get swapped."}</div>
+  ${sp?.notes?.length ? `<ul>${sp.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}<div class="row"><label class="btn ghost" style="display:inline-flex;align-items:center">📷 ${sp ? "Scan again" : "Scan my space"}<input type="file" accept="image/*,video/*" id="roomin" hidden></label>${sp ? `<button class="btn ghost" id="roomclear">Undo</button>` : ""}</div><div id="roommsg" class="muted" style="margin-top:6px"></div>`);
 }
 document.addEventListener("change", async e => {
   const t = e.target;
@@ -984,35 +988,58 @@ document.addEventListener("click", e => {
   else if (b.id === "bclose") closeBreath();
 });
 
-function renderToday() {
-  const p = PLAN[dayIdx], date = ymd(now);
-  let h = `<header><div><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><div class="sub">Your surf training mentor</div></div><button class="coachchip" id="coachchip"><span class="cav">${avatar(C(), myLook())}</span><span>Mentor<br><b>${C().solo ? "None" : esc(C().name)}</b></span></button></header>
-  <div class="days">${PLAN.map((x, i) => `<button class="day" data-day="${i}" aria-pressed="${i === dayIdx}">${x.d}<b>${i === todayIdx ? "Today" : ""}</b></button>`).join("")}</div>
-  <div class="banner"><div>${p.d}${profile ? " · Built for " + esc(profile.name || "you") : ""}</div><h2>${esc(p.name)}</h2>${!p.rest && profile ? `<div style="opacity:.8;margin-top:4px">Week ${cycleWeek()} ${CYCLE[cycleWeek() - 1][0]} · ${p.ex.length} exercises · about ${esc(profile.length || "45 minutes")}</div>` : ""}${!p.rest ? `<div class="row" style="margin-top:12px"><button class="btn ghost" id="breathbtn">🌬 Breathwork</button><button class="btn ghost" id="paddlebtn">🏄 Paddle speed</button></div>` : ""}${profile ? `<button class="olink" id="editplan" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${esc(String(parseInt(profile.days, 10) || 3))} days a week · Edit my plan</button>${acct.enabled() ? `<br><button class="olink" id="acctbtn" style="margin-top:8px;color:inherit;opacity:.85;text-decoration:underline">${acctUser ? "Account" : "Save my plan"}</button>` : ""}` : ""}</div>`;
-  if (profile) h += cycleBar();
-  h += goalsCard();
-  h += surfWeekCard();
-  h += focusCard();
-  h += spaceCard();
-  if (!p.rest && p.ex.length) h += warmCard(p);
-  if (p.rest) h += `<div class="card"><h3>${esc(p.name)}</h3><p>${fitOnly(profile) ? "Go for a walk, swim or easy ride, or take a full rest day." : "Get in the water if there are waves, or take a full rest day."} Recovery is training too.</p><div class="row"><button class="btn ghost" id="breathbtn">🌬 Breathwork session</button><button class="btn ghost" id="paddlebtn">🏄 Paddle speed</button></div></div>`;
-  for (const e of p.ex) {
-    const [id, name, , reps, rest, live, cue] = e, sets = setsFor(e), k = `${date}_${id}`, r = LOG[k] || { s: [] };
-    const last = lastFor(id, date), tg = targetFor(e, last);
+// Today has two views. Home: three big buttons and a few tiles. Session: the workout as one-line rows.
+// Tap a row or tile to open it; one is open at a time, so each view fits on about one screen.
+let openRow = "", inSession = false;
+const ICON = { go: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>', next: '<path d="M5 6h14v13H5zM5 10h14M9 3v4M15 3v4"/>', paddle: '<path d="M3 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2c1.5 0 2 .7 3 1.300M3 14c2.5 0 2.500-2 5-2s2.500 2 5 2 2.500-2 5-2c1.500 0 2 .7 3 1.300M3 19c2.500 0 2.500-2 5-2s2.500 2 5 2 2.500-2 5-2c1.500 0 2 .7 3 1.300"/>', breath: '<path d="M3 9h10a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h7a2 2 0 1 1-2 2"/>' };
+const bigBtn = (id, icon, text, main) => `<button class="bigb${main ? " main" : ""}" id="${id}"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[icon]}</svg><b>${text}</b></button>`;
+function fold(key, title, side, body, done) {
+  const on = openRow === key;
+  return `<div class="fold${on ? " on" : ""}${done ? " done" : ""}"><button class="fhead" data-row="${esc(key)}" aria-expanded="${on}"><b>${title}</b><span>${side}</span></button>${on ? `<div class="fbody">${body()}</div>` : ""}</div>`;
+}
+// Everything that isn't today's session sits in a grid of small tiles: a label, a few words, and the detail a tap away
+function tile(label, text, attrs) { return `<button class="tile" ${attrs}><span>${label}</span><b>${text}</b></button>`; }
+function panelTile(key, label, text, body) {
+  const on = openRow === key;
+  return { tile: tile(label, text, `data-row="${key}" aria-expanded="${on}"`), panel: on ? `<div class="card panel">${body()}</div>` : "" };
+}
+function exerciseRow(e, date) {
+  const [id, name, , reps, rest, live, cue] = e, sets = setsFor(e), k = `${date}_${id}`, r = LOG[k] || { s: [] };
+  const n = Array.from({ length: sets }, (_, i) => r.s[i]?.d).filter(Boolean).length;
+  return fold("ex:" + id, esc(name), n ? `${n}/${sets} ${n >= sets ? "✓" : "done"}` : `${sets} × ${esc(reps)}`, () => {
+    const last = lastFor(id, date), tg = targetFor(e, last), lv = liveFor(id, live);
     let rows = "";
     for (let i = 0; i < sets; i++) {
       const v = r.s[i] || {}, pw = tg?.w ? String(tg.w) : "kg", pr = tg ? String(tg.r) : reps;
       rows += `<div class="big">${i + 1}</div><input inputmode="decimal" placeholder="${esc(pw)}" id="w-${k}-${i}" data-k="${k}" data-i="${i}" data-f="w" value="${esc(v.w)}" aria-label="Set ${i + 1} weight"><input inputmode="numeric" placeholder="${esc(pr)}" id="r-${k}-${i}" data-k="${k}" data-i="${i}" data-f="r" value="${esc(v.r)}" aria-label="Set ${i + 1} reps"><button class="tick" data-k="${k}" data-i="${i}" data-ex="${esc(id)}" aria-pressed="${!!v.d}" aria-label="Set ${i + 1} done">✓</button>`;
     }
     const lastTxt = last ? `Last time (${esc(last.date.slice(5))}): <b>${last.sets.map(s => `${esc(s.w || "BW")}×${esc(s.r || "?")}`).join(", ")}</b>` : "";
-    h += `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>${esc(name)}</h3><span class="tag">${sets} × ${esc(reps)}</span></div>
-      <div class="muted">${esc(cue)} Rest ${rest}s.</div>
-      <div class="row">${liveFor(id, live) ? `<button class="btn coral" data-live="${liveFor(id, live)}">🎥 Coach me live</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(liveFor(id, live) || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">▶ Watch ${C().solo ? "demo" : esc(C().name.split(" ").pop())}</button>` : `<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a>`}</div>
-      <div class="breathcue">🌬 <b>Breathing:</b> ${esc(breathFor(id))}</div>
-      ${lastTxt ? `<div class="lasttime">${lastTxt}</div>` : ""}${tg ? `<div class="goal"><b>Today: ${tg.w ? esc(tg.w) + " kg × " : ""}${esc(tg.r)}</b>${esc(tg.why)}</div>` : ""}
-      <div class="sets">${rows}</div></div>`;
+    return `<div class="muted">${esc(cue)} Rest ${rest}s.</div>
+      ${tg ? `<div class="goal"><b>Today: ${tg.w ? esc(tg.w) + " kg × " : ""}${esc(tg.r)}</b> ${esc(tg.why)}</div>` : ""}
+      <div class="sets">${rows}</div>
+      <div class="row">${lv ? `<button class="btn coral" data-live="${lv}">🎥 Coach me live</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(lv || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">▶ Watch ${C().solo ? "demo" : esc(C().name.split(" ").pop())}</button>` : `<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a>`}</div>
+      ${lastTxt ? `<div class="lasttime">${lastTxt}</div>` : ""}<div class="breathcue">🌬 ${esc(breathFor(id))}</div>`;
+  }, n >= sets);
+}
+// The next thing to do: the warm-up if nothing's been done yet, then the first exercise with sets left
+function nextRow(p, date) {
+  const nx = p.ex.find(e => { const r = LOG[`${date}_${e[0]}`] || { s: [] }; return Array.from({ length: setsFor(e) }, (_, i) => r.s[i]?.d).some(d => !d); });
+  return !nx ? "" : begun(p, date) ? "ex:" + nx[0] : "warm";
+}
+const begun = (p, date) => (WARMD[date + "_" + p.d] || []).length > 0 || p.ex.some(e => (LOG[`${date}_${e[0]}`]?.s || []).some(s => s?.d));
+function renderToday() {
+  const p = PLAN[dayIdx], date = ymd(now);
+  if (inSession && p.ex.length) {
+    return `<header><button class="sback" id="sback" aria-label="Back to Today">‹</button><h1>${esc(p.name)}</h1><span class="muted">${p.d} · ${p.ex.length} exercises</span></header>${warmCard(p)}${p.ex.map(e => exerciseRow(e, date)).join("")}`;
   }
-  return h;
+  const w = cycleWeek(), ps = profile ? [panelTile("cycle", `Week ${w} of 4`, `${CYCLE[w - 1][0]} week`, cycleBar), goalsCard(), spaceCard()].filter(Boolean) : [];
+  const main = !p.ex.length ? bigBtn("startbtn", "next", "Next workout", true) : bigBtn("startbtn", "go", !nextRow(p, date) ? "All done ✓" : begun(p, date) ? "Keep going" : "Start workout", true);
+  return `<header><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><button class="coachchip" id="coachchip" aria-label="Change your mentor"><span class="cav">${avatar(C(), myLook())}</span><b>${C().solo ? "No mentor" : esc(C().name)}</b></button></header>
+  <div class="days">${PLAN.map((x, i) => `<button class="day${i === todayIdx ? " now" : ""}${x.ex.length ? " on" : ""}" data-day="${i}" aria-pressed="${i === dayIdx}"${i === todayIdx ? ' aria-label="' + x.d + ', today"' : ""}>${x.d}</button>`).join("")}</div>
+  <div class="banner"><h2>${esc(p.name)}</h2><div class="bmeta">${!p.ex.length ? (fitOnly(profile) ? "Walk, swim or an easy ride. Recovery is training too." : "Surf if there are waves. Recovery is training too.") : `${p.ex.length} exercises${profile ? " · about " + esc(profile.length || "45 minutes") : ""}`}</div></div>
+  <div class="bigs">${main}${bigBtn("paddlebtn", "paddle", "Paddle speed")}${bigBtn("breathbtn", "breath", "Breathwork")}</div>
+  <div class="tiles">${ps.map(x => x.tile).join("")}${profile ? tile(`${parseInt(profile.days, 10) || 3} days a week`, "Edit my plan", 'id="editplan"') : ""}</div>${ps.map(x => x.panel).join("")}
+  ${surfWeekCard()}${focusCard()}${profile && acctOn() ? `<button class="olink" id="acctbtn">${acctUser ? "Account" : "Save my plan"}</button>` : ""}`;
 }
 function renderCoachTab() {
   return `<header><div><h1>Live coach</h1><div class="sub">Prop your phone up, step back, and lift. The coach watches and talks.</div></div></header>
@@ -1043,7 +1070,7 @@ function fillVoices() {
 }
 function render() {
   $("app").innerHTML = tab === "today" ? renderToday() : tab === "path" ? renderPathway() : tab === "coach" ? renderCoachTab() : renderProgress();
-  $("rbar").hidden = tab !== "today"; document.body.classList.toggle("hasbar", tab === "today"); drawRest();
+  const bar = tab === "today" && inSession && (openRow.startsWith("ex:") || !!rIv); $("rbar").hidden = !bar; document.body.classList.toggle("hasbar", bar); drawRest();
   if (tab === "coach") fillVoices();
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab));
 }
@@ -1054,8 +1081,19 @@ document.addEventListener("input", e => {
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "coachchip") { openPicker(); return; }
-  if (b.dataset.tab) { tab = b.dataset.tab; render(); scrollTo(0, 0); return; }
-  if (b.dataset.day) { dayIdx = +b.dataset.day; render(); return; }
+  if (b.dataset.tab) { tab = b.dataset.tab; inSession = false; openRow = ""; render(); scrollTo(0, 0); return; }
+  if (b.dataset.day) { dayIdx = +b.dataset.day; openRow = ""; render(); return; }
+  if (b.id === "startbtn") {
+    if (!PLAN[dayIdx].ex.length) { for (let i = 1; i <= 7; i++) { const d = (dayIdx + i) % 7; if (PLAN[d].ex.length) { dayIdx = d; break; } } render(); return; }
+    openRow = begun(PLAN[dayIdx], ymd(now)) ? nextRow(PLAN[dayIdx], ymd(now)) : ""; inSession = true; render(); scrollTo(0, 0);
+    if (openRow) [...document.querySelectorAll("[data-row]")].find(x => x.dataset.row === openRow)?.scrollIntoView({ block: "nearest" }); return;
+  }
+  if (b.id === "sback") { inSession = false; openRow = ""; render(); scrollTo(0, 0); return; }
+  if (b.dataset.row) { // keep the tapped row where it was while the others open and close around it
+    const k = b.dataset.row, y = b.getBoundingClientRect().top; openRow = openRow === k ? "" : k; render();
+    const el = [...document.querySelectorAll("[data-row]")].find(x => x.dataset.row === k); if (el) { scrollBy(0, el.getBoundingClientRect().top - y); el.focus({ preventScroll: true }); }
+    return;
+  }
   if (b.dataset.demo) { openDemo(b.dataset.demo, b.dataset.name, b.dataset.cue, b.dataset.dlive); return; }
   if (b.dataset.live) { closeDemo(); stopRest(); closePaddle(); closeMod(); closeClip(); openCoach(b.dataset.live); return; }
   if (b.classList.contains("tick")) {
@@ -1701,12 +1739,11 @@ function drawPicker() {
   const c = coachById(pk.id), look = { ...(c.look || {}), ...pk.look };
   const sw = (k, vals) => `<div class="prow"><span>${{ hairColour: "Hair colour", skin: "Skin", suit: "Wetsuit" }[k]}</span><div class="sws">${vals.map(v => `<button class="sw" data-k="${k}" data-v="${v}" aria-label="${k} ${v}" aria-pressed="${look[k] === v}" style="background:${v}"></button>`).join("")}</div></div>`;
   const ch = (k, vals, label) => `<div class="prow"><span>${label}</span><div class="sws">${vals.map(v => `<button class="pchip" data-k="${k}" data-v="${v}" aria-pressed="${look[k] === v}">${v}</button>`).join("")}</div></div>`;
-  $("picker").innerHTML = `<div class="pin"><div class="okicker">Wayfinder</div><h2>${pk.first ? "Pick your mentor." : "Your mentor."}</h2><p class="muted">They watch every rep, call your cues and cheer you on. Swap any time.</p>
+  $("picker").innerHTML = `<div class="pin"><h2>${pk.first ? "Pick your mentor." : "Your mentor."}</h2><p class="muted osub">They watch your reps and cheer you on. Swap any time.</p>
     <button class="btn ghost psolo" id="psolo" aria-pressed="${coachSel?.id === "solo"}">Train without a mentor</button>
-    ${pk.sug ? `<div class="pmatch"><b>Best match for you: ${esc(coachById(pk.sug.id).name)}</b>${esc(coachById(pk.sug.id).name.split(" ").pop())} is ${esc(pk.sug.why)}.${pk.id !== pk.sug.id ? ` <button class="olink" data-coach="${pk.sug.id}" style="margin:0;display:inline">Pick ${esc(coachById(pk.sug.id).name)}</button>` : ""}</div>` : ""}
-    <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><div class="tag">${esc(c.tag)}</div><p>${esc(c.desc)}</p><button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button></div></div>
+    <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><div class="tag">${esc(c.tag)}</div><p>${pk.sug?.id === c.id ? `<b class="pwhy">Best match:</b> ${esc(pk.sug.why)}.` : esc(c.desc)}</p><button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button></div></div>
     ${c.photos ? (c.photos.length > 1 ? `<div class="card"><div class="prow"><span>Look</span><div class="sws">${c.photos.map((p, i) => `<button class="sw" data-k="photo" data-v="${i}" aria-pressed="${+(look.photo || 0) === i}" style="width:56px;height:56px;background:url(${p}) ${(c.photoPos || [])[i] || "center"}/cover"></button>`).join("")}</div></div></div>` : "") : c.custom ? `<div class="card">${ch("hair", LOOK_OPTIONS.hair, "Hair")}${sw("hairColour", LOOK_OPTIONS.hairColour)}${sw("skin", LOOK_OPTIONS.skin)}${ch("build", LOOK_OPTIONS.build, "Build")}${sw("suit", LOOK_OPTIONS.suit)}</div>` : ""}
-    <div class="pgrid">${COACHES.map(x => `<button class="pcard" data-coach="${x.id}" aria-pressed="${x.id === pk.id}"><span class="cav">${avatar(x, x.id === pk.id ? look : null)}</span><b>${esc(x.name)}</b><span class="muted">${esc(x.tag)}</span>${pk.sug?.id === x.id ? `<span class="pbadge">Match</span>` : ""}</button>`).join("")}</div>
+    <div class="pgrid">${COACHES.map(x => `<button class="pcard" data-coach="${x.id}" aria-pressed="${x.id === pk.id}"><span class="cav">${avatar(x, x.id === pk.id ? look : null)}</span><b>${esc(x.name)}</b>${pk.sug?.id === x.id ? `<span class="pbadge">Match</span>` : ""}</button>`).join("")}</div>
     <div class="row" style="position:sticky;bottom:0;background:var(--bg);padding:12px 0"><button class="btn coral" id="psave">Train with ${esc(c.name)}</button>${pk.first ? (ob ? `<button class="btn ghost" id="pback">Back</button>` : "") : `<button class="btn ghost" id="pclose">Cancel</button>`}</div></div>`;
 }
 document.addEventListener("click", e => {
@@ -1917,19 +1954,18 @@ function drawOnb() {
   else if (q.type === "text") body = `<input class="oin" id="oval" maxlength="80" placeholder="${esc(fitOnly(ob.a) && q.fitPh || q.ph)}" value="${esc(v || "")}">${(() => { const row = list => `<div class="ochips">${list.map(c => `<button class="pchip ochip" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>`; if (!q.chips) return ""; if (!q.fitChips) return row(q.chips); return `<div class="osec">Fitness</div>${row(q.fitChips)}${fitOnly(ob.a) ? "" : `<div class="osec">Surfing</div>${row(q.chips)}`}`; })()}`;
   else body = `<div class="oopts${q.type === "many" ? " chks" : ""}${q.grid ? " ogrid" : ""}">${q.opts.map(o => `<button class="oopt${q.type === "many" ? " chk" : ""}" role="${q.type === "many" ? "checkbox" : "button"}" aria-checked="${q.type === "many" ? (v || []).includes(o) : ""}" data-v="${esc(o)}" aria-pressed="${q.type === "many" ? (v || []).includes(o) : v === o}">${esc(o)}</button>`).join("")}</div>${q.type === "many" && !q.note ? '<p class="muted">Pick as many as you like.</p>' : ""}`;
   if (q.note) body += `<p class="muted">${esc(q.note)}</p>`;
-  el.innerHTML = `<div class="oq">${bar}<button class="olink oback" id="oback">Back</button><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)} asks</span></div><h2 class="oqt">${esc(q.title)}</h2>${body}
+  el.innerHTML = `<div class="oq">${bar}<div class="otop"><button class="olink oback" id="oback">Back</button><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)} asks</span></div></div><h2 class="oqt">${esc(q.title)}</h2>${body}
     <button class="btn coral obig" id="onext">${isLastQ() ? (ob.edit ? "Update my plan" : "Build my plan") : (q.type === "number" || q.type === "photos") && !(v && v.length) ? "Skip for now" : "Next"}</button></div>`;
 }
 function drawStart() {
   const a = ob.a, fit = fitOnly(a), surfs = a.start && !fit;
   const tags = (key, opts) => `<div class="otags">${opts.map(o => `<button class="otag" data-sk="${key}" data-v="${esc(o)}" aria-pressed="${(a[key] || []).includes(o)}">${esc(o)}</button>`).join("")}</div>`;
   const ready = !!a.start;
-  $("onb").innerHTML = `<div class="oq"><div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div><button class="olink oback" id="oback">${ob.edit ? "Cancel" : "Back"}</button>
-    <div class="okicker" style="margin-top:14px">Wayfinder</div><h2 class="oqt" style="margin-top:6px">${esc(OQ[0].title)}</h2>
-    <p class="muted" style="margin-top:-6px">Tap everything that fits. ${ob.edit ? "Your plan updates to match." : SURF_COACH ? "Your mentor, plan and drills are built from this." : "Your mentor and your workouts are built from this."}</p>
+  $("onb").innerHTML = `<div class="oq"><div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div><button class="olink oback" id="oback">${ob.edit ? "Cancel" : "Back"}</button><h2 class="oqt">${esc(OQ[0].title)}</h2>
+    <p class="muted osub">Tap everything that fits. ${ob.edit ? "Your plan updates to match." : SURF_COACH ? "Your mentor, plan and drills are built from this." : "Your mentor and workouts are built from it."}</p>
     <div class="osec">Fitness goals</div>${tags("goals", GOAL_OPTS)}
-    <div class="osec">Your surfing right now</div><div class="oopts">${START.map(o => `<button class="oopt" data-sk="start" data-v="${esc(o)}" aria-pressed="${a.start === o}">${esc(o)}</button>`).join("")}</div>
-    ${fit ? "" : `<div class="osec">${SURF_COACH ? "Surf skills you want to improve" : "Surf moves to train for"}</div>${tags("improve", SURF_COACH ? IMPROVE_OPTS : GYM_MOVES)}<p class="muted">Your top two or three are plenty. Your ${SURF_COACH ? "plan and drills lean" : "workouts lean"} towards them.</p>`}
+    <div class="osec">Your surfing right now</div><div class="otags">${START.map(o => `<button class="otag" data-sk="start" data-v="${esc(o)}" aria-pressed="${a.start === o}">${esc(o)}</button>`).join("")}</div>
+    ${fit ? "" : (() => { const opts = SURF_COACH ? IMPROVE_OPTS : GYM_MOVES, n = (a.improve || []).filter(x => opts.includes(x)).length; return `<button class="omore" id="omore" aria-expanded="${!!ob.more}"><b>${SURF_COACH ? "Surf skills to improve" : "Surf moves to train for"}</b><span>${n ? n + " picked" : "Optional"}</span></button>${ob.more ? tags("improve", opts) + `<p class="muted">Two or three is plenty. Your ${SURF_COACH ? "plan and drills lean" : "workouts lean"} towards them.</p>` : ""}`; })()}
     <button class="btn coral obig" id="onext"${ready ? "" : " disabled"}>${ready ? (ob.edit ? "Update my plan" : surfs || fit ? "Next: meet your mentor" : "Next") : "Pick where your surfing is at"}</button></div>`;
 }
 function showSummary() {
@@ -1967,12 +2003,13 @@ function obNext() {
 document.addEventListener("click", e => {
   const b = e.target.closest("#onb button"); if (!b || !ob) return;
   if (b.id === "ostart") { ob = { step: 0, a: { goals: [], gear: [], skills: {} } }; $("onb").scrollTop = 0; drawOnb(); return; }
-  if (b.id === "odone") { $("onb").hidden = true; ob = null; PLAN = buildPlan(profile); applyPaddleDay(); if (acct.enabled() && !acctUser) openAcct("save", () => render()); else render(); return; }
-  if (b.id === "ologin") { if (acct.enabled()) { ob = null; openAcct("login"); } else b.textContent = "Accounts are coming soon. Get started for now."; return; }
+  if (b.id === "odone") { $("onb").hidden = true; ob = null; PLAN = buildPlan(profile); applyPaddleDay(); if (acctOn() && !acctUser) openAcct("save", () => render()); else render(); return; }
+  if (b.id === "ologin") { if (acctOn()) { ob = null; openAcct("login"); } else b.textContent = FRESH ? "Sign-in is off on this try-out link." : "Accounts are coming soon. Get started for now."; return; }
   if (b.id === "oback" && ob.edit && OQ[ob.step]?.type === "start" && ob.edit.length === 1) { closeEdit(false); return; }
   if (b.id === "oback" && ob.edit) { let i = ob.step - 1; while (i >= 0 && skipQ(i)) i--; if (i < 0) closeEdit(false); else { ob.step = i; drawOnb(); } return; }
   if (b.id === "oback") { if (ob.step === 0) ob.step = -1; else { ob.step--; while (ob.step > 0 && skipQ(ob.step)) ob.step--; } drawOnb(); return; }
   if (b.id === "onext") { obNext(); return; }
+  if (b.id === "omore") { const el = $("onb"), st = el.scrollTop; ob.more = !ob.more; drawOnb(); el.scrollTop = st; return; }
   const q = OQ[ob.step];
   if (b.dataset.sk) {
     const k = b.dataset.sk, v = b.dataset.v, el = $("onb"), st = el.scrollTop;
@@ -1997,4 +2034,4 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 function openGoalsEdit() { ob = { edit: ["start"], a: JSON.parse(JSON.stringify(profile || {})), step: 0 }; $("onb").hidden = false; $("onb").scrollTop = 0; drawOnb(); }
 document.addEventListener("click", e => { if (e.target.closest("#editgoals")) openGoalsEdit(); if (e.target.closest("#editplan")) openEdit(); if (e.target.closest("#acctbtn")) openAcct("save"); });
 
-if (acct.enabled()) acct.currentUser().then(async u => { acctUser = u; if (u && await syncAfterSignIn()) return; if (profile) render(); }).catch(() => {});
+if (acctOn()) acct.currentUser().then(async u => { acctUser = u; if (u && await syncAfterSignIn()) return; if (profile) render(); }).catch(() => {});
