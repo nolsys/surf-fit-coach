@@ -3,7 +3,7 @@ import { COACHES, LOOK_OPTIONS, coachById, line, avatar } from "./coaches.js";
 import { DEMOS, demoFor, drawDemo, poseAt } from "./demo.js";
 import * as acct from "./account.js?v=4";
 import { LV, SRC, SK, CP, LEVELTXT, TAGS, BREAKS, REGION_WORDS } from "./pathway.js";
-import { videoUrl } from "./videos.js?v=1";
+import { videoUrl } from "./videos.js?v=2";
 import { pickToday } from "./pick.js?v=1";
 import { analyse, feedback, metricsText, measure, FIX } from "./clips.js?v=1";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
