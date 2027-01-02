@@ -6,6 +6,12 @@ import { LV, SRC, SK, CP, LEVELTXT, TAGS, BREAKS, REGION_WORDS } from "./pathway
 import { analyse, feedback, metricsText, measure, FIX } from "./clips.js?v=1";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
+/* ---------------- Surf coach switch ----------------
+   false = fitness for surfers only. true = the surf coach is back: Pathway tab, surf week, surf and skate log,
+   Clip coach and the surf-skill questions in setup. Nothing is deleted while it's off: saved pathway progress,
+   surf logs and clips stay on the phone and keep syncing (SYNC_KEYS in account.js), ready for when it's on. */
+const SURF_COACH = false;
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = {
@@ -222,7 +228,7 @@ function buildPlan(p) {
     const slots = [...new Set([...[...new Set(boost)].slice(0, 3), ...slotsBase])].concat(slotsBase).slice(0, 40);
     const used = new Set(), ex = type === "paddle" && !fit ? paddleSession(p) : [];
     // Clip focus: up to 2 exercises from a clip review lead each session until it ends
-    if (!(type === "paddle" && !fit) && p.clipFocus && p.clipFocus.until >= ymd(now)) {
+    if (SURF_COACH && !(type === "paddle" && !fit) && p.clipFocus && p.clipFocus.until >= ymd(now)) {
       const fids = p.clipFocus.ids.filter(i => LIBBY[i] && eq.has(LIBBY[i][3]) && !(p.space?.avoid || []).includes(i));
       for (let k = 0; k < Math.min(2, fids.length); k++) {
         const id = fids[(wi * 2 + k) % fids.length]; if (used.has(id)) continue; used.add(id);
@@ -439,9 +445,9 @@ function pickBoosts(p) {
 const BOOST_WORDS = { longboard: "longboard footwork", popup: "pop-up speed", paddle: "paddle power", rotation: "turning strength", lowerPower: "explosive leg power", lowerStrength: "leg strength", balance: "balance and footwork", mobility: "mobility" };
 function goalsCard() {
   if (!profile) return "";
-  const picks = [...(profile.goals || []), ...(fitOnly(profile) ? [] : profile.improve || [])];
+  const picks = [...(profile.goals || []), ...(fitOnly(profile) ? [] : (profile.improve || []).filter(x => SURF_COACH || GYM_MOVES.includes(x)))];
   if (!picks.length) return "";
-  const extra = pickBoosts(profile).map(k => BOOST_WORDS[k]).filter(Boolean), work = fitOnly(profile) ? [] : PATH.work.map(modById).filter(Boolean);
+  const extra = pickBoosts(profile).map(k => BOOST_WORDS[k]).filter(Boolean), work = !SURF_COACH || fitOnly(profile) ? [] : PATH.work.map(modById).filter(Boolean);
   return `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>Built around your goals</h3><button class="olink" id="editgoals" style="margin:0">Change</button></div>
     <div class="otags" style="margin-top:8px">${picks.slice(0, 8).map(x => `<span class="otag on">${esc(x)}</span>`).join("")}${picks.length > 8 ? `<span class="otag">+${picks.length - 8} more</span>` : ""}</div>
     <div class="muted" style="margin-top:10px">${extra.length ? `Your workouts add extra ${esc(extra.slice(0, 3).join(", "))} work.` : "Your workouts are balanced across strength, power and engine."}${work.length ? ` Your Pathway is working on ${esc(work.map(m => m.n).join(", "))}.` : ""}</div></div>`;
@@ -496,7 +502,7 @@ const surfTarget = () => parseInt((profile || {}).surfdays, 10) || 0;
 const visCount = () => SURF.filter(s => s.d >= thisMonday() && s.type === "vis").length;
 
 function surfWeekCard() {
-  if (!profile || fitOnly(profile)) return "";
+  if (!SURF_COACH || !profile || fitOnly(profile)) return "";
   ensureSeed();
   const work = PATH.work.map(modById).filter(Boolean), done = surfsThisWeek(), tgt = surfTarget();
   const lines = (work.length ? work : [curMod()]).map(m => {
@@ -559,6 +565,7 @@ function openLog() { stopRest(); slog = { type: "surf", brk: myBreaks((profile |
 function closeLog() { const el = $("slog"); if (el && !el.hidden) { el.hidden = true; document.body.style.overflow = ""; } }
 const keepLog = () => { if (!slog) return; slog.brk = $("lbrk")?.value || ""; slog.min = $("lmin")?.value || ""; slog.waves = $("lwav")?.value || ""; slog.note = $("lnote")?.value || ""; };
 function surfCard() {
+  if (!SURF_COACH) return "";
   const last = SURF.filter(s => s.type !== "vis").slice(-30), month = ymd(now).slice(0, 7), m = last.filter(s => s.d.startsWith(month));
   if (!last.length) return profile && !fitOnly(profile) ? `<div class="card"><h3>Surf log</h3><p class="muted">Log your surfs and skate sessions from Today and they add up here.</p></div>` : "";
   const surf = m.filter(s => s.type === "surf"), mins = m.reduce((t, s) => t + (+s.min || 0), 0), waves = surf.reduce((t, s) => t + (+s.waves || 0), 0);
@@ -808,7 +815,7 @@ async function shareClip() {
   } catch {}
 }
 function focusCard() {
-  const f = profile?.clipFocus; if (!f || f.until < ymd(now)) return "";
+  const f = profile?.clipFocus; if (!SURF_COACH || !f || f.until < ymd(now)) return "";
   return `<div class="card"><div class="row" style="justify-content:space-between;margin:0"><h3>Clip focus: ${esc(modById(f.mod)?.n || "")}</h3><span class="tag">to ${esc(f.until.slice(5))}</span></div><div class="muted">From your clip on ${esc(f.d.slice(5))}, your workouts include ${esc(f.ids.map(i => LIBBY[i]?.[1]).filter(Boolean).join(", ").toLowerCase())}.</div><div class="row"><button class="btn ghost" data-clipopen="${f.mod}">New clip</button><button class="btn ghost" id="clfstop">Stop the focus</button></div></div>`;
 }
 function setFocus(f) { profile = { ...profile }; if (f) profile.clipFocus = f; else delete profile.clipFocus; store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); }
@@ -1025,6 +1032,7 @@ function renderProgress() {
   <div class="card"><h3>Recent coached sets</h3>${HIST.slice(-12).reverse().map(s => `<div class="row" style="justify-content:space-between"><span>${esc(s.date)} · ${esc(LIVE[s.ex])}</span><span><b>${s.reps}</b> reps · <b>${s.score}%</b> clean</span></div>`).join("")}</div>`;
 }
 let tab = "today";
+document.querySelector('#tabs [data-tab="path"]').hidden = !SURF_COACH;
 function fillVoices() {
   if (!("speechSynthesis" in window)) return;
   for (const sel of [$("vsel"), $("vsel2")]) { if (!sel) continue;
@@ -1817,17 +1825,19 @@ function skillLevelOld(ticks) { const t = new Set(ticks || []); const has = lv =
 // The first screen: goals, level and surf skills together, before the mentor, so the mentor can be matched to them
 const GOAL_OPTS = ["More paddle power", "Faster pop-up", "Stronger turns", "Explosive power", "Get leaner", "Build muscle", "Stay injury-free", "Compete better", "Longboard style", "General fitness", "Cardio and endurance", "Get super fit"];
 const IMPROVE_OPTS = ["Paddling and fitness in the water", "Duck diving", "Wave selection and positioning", "Pop-up", "Bottom turn", "Top turn and snaps", "Cutbacks", "Floaters", "Re-entries", "Tube riding", "Airs", "Backhand surfing", "Longboard footwork and noseriding", "Heat strategy"];
+// The moves that change the gym plan (see pickBoosts). These are the ones offered while the surf coach is off
+const GYM_MOVES = ["Paddling and fitness in the water", "Duck diving", "Pop-up", "Bottom turn", "Top turn and snaps", "Cutbacks", "Re-entries", "Tube riding", "Airs", "Backhand surfing", "Longboard footwork and noseriding"];
 const START = ["New to surfing", "Catching green waves", "Surfing all over the wave", "I compete", "I don't surf, I just want to get fit"];
 const OQ = [
   { k: "start", type: "start", title: "What do you want to work on?" },
   { k: "name", type: "text", title: "What should I call you?", ph: "Your first name" },
   { k: "age", type: "one", title: "How old are you?", opts: ["Under 12", "12 to 14", "15 to 17", "18 to 34", "35 to 44", "45 to 54", "55+"] },
   { k: "focus", surf: true, type: "one", title: "What are you training for?", opts: ["Better surfing", "Surfing and all-round fitness", "Just getting super fit"], note: "Pick 'Just getting super fit' if you're not chasing surf skills. Your plan becomes pure fitness: strength, engine and conditioning." },
-  { k: "skills", surf: true, type: "rate", title: "How often can you do these?", opts: SKILLS.map(s => s[0]), note: "Be honest. This sets your level and your skill pathway." },
-  { k: "comp", surf: true, type: "one", title: "Do you compete?", opts: COMP },
+  { k: "skills", surf: true, coach: true, type: "rate", title: "How often can you do these?", opts: SKILLS.map(s => s[0]), note: "Be honest. This sets your level and your skill pathway." },
+  { k: "comp", surf: true, coach: true, type: "one", title: "Do you compete?", opts: COMP },
   { k: "board", surf: true, type: "many", title: "What do you usually ride?", opts: ["Soft-top / foamie", "Longboard (9ft+)", "Mid-length or funboard", "Shortboard", "Fish or twin fin", "Step-up or gun", "Bodyboard"], note: "Pick all that you ride. It shapes your drills, like footwork for longboards or power for shortboards." },
   { k: "breaks", surf: true, type: "text", title: "Where do you usually surf?", ph: "e.g. Sumner, Taylors Mistake, New Brighton", note: "Your home breaks help your mentor match training and tips to the waves you ride." },
-  { k: "surfdays", surf: true, type: "one", title: "How many times a week do you surf?", opts: ["0", "1", "2", "3", "4", "5", "6", "7"], grid: true, note: "Your surf week tracks this, and your gym plan works around it." },
+  { k: "surfdays", surf: true, coach: true, type: "one", title: "How many times a week do you surf?", opts: ["0", "1", "2", "3", "4", "5", "6", "7"], grid: true, note: "Your surf week tracks this, and your gym plan works around it." },
   { k: "goalbreak", surf: true, type: "text", title: "Which wave do you want to surf well next?", ph: "e.g. Taylors Mistake, Mangamaunu, Blaketown", note: "Optional. Your training builds a bridge from the waves you surf now to this one." },
   { k: "weight", type: "number", title: "What do you weigh?", ph: "kg", note: "Used to set your starting weights and track progress. You can skip this." },
   { k: "body", type: "one", title: "Which is closest to your build?", opts: ["Lean and light", "Athletic", "Solid and strong", "Carrying a bit extra"] },
@@ -1876,10 +1886,13 @@ document.addEventListener("click", async e => {
   if (b.id === "accdel") { if (b.dataset.sure) { await acct.deleteMyData(); acctUser = null; closeAcct(); } else { b.dataset.sure = "1"; b.textContent = "Tap again to delete your saved data from our server"; } return; }
 });
 const fitOnly = a => (a || {}).focus === "Just getting super fit";
-const skipQ = i => OQ[i] && ((OQ[i].surf && fitOnly(ob.a)) || (ob.edit && !ob.edit.includes(OQ[i].k)));
+const skipQ = i => OQ[i] && ((OQ[i].coach && !SURF_COACH) || (OQ[i].surf && fitOnly(ob.a)) || (ob.edit && !ob.edit.includes(OQ[i].k)));
+// Surf level: from the 13-skill self-rating when there is one, otherwise from "Your surfing right now"
+const rated = a => Object.keys((a || {}).skills || {}).length > 0;
+const levelOf = a => SURF_COACH || rated(a) ? skillLevel(a.skills) : [0, 1, 2, 2][START.indexOf(a.start)] ?? 0;
 const isLastQ = () => { let i = ob.step + 1; while (skipQ(i)) i++; return i >= OQ.length; };
 function openEdit() { ob = { edit: ["gear", "photos", "days", "length"], a: JSON.parse(JSON.stringify(profile || {})), step: 0 }; while (skipQ(ob.step)) ob.step++; $("onb").hidden = false; drawOnb(); }
-function closeEdit(save) { if (save) { profile = { ...ob.a }; store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); } $("onb").hidden = true; ob = null; render(); }
+function closeEdit(save) { if (save) { profile = { ...ob.a }; if (!SURF_COACH && !rated(profile) && profile.start) { const lv = levelOf(profile); profile.skillLevel = profile.level = LEVELS[lv]; profile.ncea = NCEA[lv]; } store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); } $("onb").hidden = true; ob = null; render(); }
 function openOnb() { ob = { step: -1, a: { goals: [], gear: [] } }; $("onb").hidden = false; drawOnb(); }
 function drawOnb() {
   const el = $("onb");
@@ -1913,10 +1926,10 @@ function drawStart() {
   const ready = !!a.start;
   $("onb").innerHTML = `<div class="oq"><div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div><button class="olink oback" id="oback">${ob.edit ? "Cancel" : "Back"}</button>
     <div class="okicker" style="margin-top:14px">Wayfinder</div><h2 class="oqt" style="margin-top:6px">${esc(OQ[0].title)}</h2>
-    <p class="muted" style="margin-top:-6px">Tap everything that fits. ${ob.edit ? "Your plan updates to match." : "Your mentor, plan and drills are built from this."}</p>
+    <p class="muted" style="margin-top:-6px">Tap everything that fits. ${ob.edit ? "Your plan updates to match." : SURF_COACH ? "Your mentor, plan and drills are built from this." : "Your mentor and your workouts are built from this."}</p>
     <div class="osec">Fitness goals</div>${tags("goals", GOAL_OPTS)}
     <div class="osec">Your surfing right now</div><div class="oopts">${START.map(o => `<button class="oopt" data-sk="start" data-v="${esc(o)}" aria-pressed="${a.start === o}">${esc(o)}</button>`).join("")}</div>
-    ${fit ? "" : `<div class="osec">Surf skills you want to improve</div>${tags("improve", IMPROVE_OPTS)}<p class="muted">Your top two or three are plenty. Your plan and drills lean towards them.</p>`}
+    ${fit ? "" : `<div class="osec">${SURF_COACH ? "Surf skills you want to improve" : "Surf moves to train for"}</div>${tags("improve", SURF_COACH ? IMPROVE_OPTS : GYM_MOVES)}<p class="muted">Your top two or three are plenty. Your ${SURF_COACH ? "plan and drills lean" : "workouts lean"} towards them.</p>`}
     <button class="btn coral obig" id="onext"${ready ? "" : " disabled"}>${ready ? (ob.edit ? "Update my plan" : surfs || fit ? "Next: meet your mentor" : "Next") : "Pick where your surfing is at"}</button></div>`;
 }
 function showSummary() {
@@ -1924,9 +1937,9 @@ function showSummary() {
   $("onb").hidden = false;
   $("onb").innerHTML = `<div class="oq"><div class="omentor"><span class="cav">${avatar(C(), myLook())}</span><span>${esc(C().name)}</span></div>
     <h2 class="oqt">${p.name ? esc(p.name) + ", here's" : "Here's"} your starting point.</h2>
-    ${fitOnly(p) ? `<div class="card"><div class="muted">Your focus</div><div class="big" style="font-size:34px">Get super fit</div><p style="margin:8px 0 0">Strength, power and a big engine. You can add surf skills any time.</p></div>` : `<div class="card"><div class="muted">Surf level</div><div class="big" style="font-size:34px">${esc(p.level)}</div>${p.level !== p.skillLevel ? `<div class="muted">Skills: ${esc(p.skillLevel)}</div>` : ""}${p.age === "13 to 17" ? `<div class="muted">For school surfing, that's around NCEA ${esc(p.ncea)}</div>` : ""}
+    ${fitOnly(p) ? `<div class="card"><div class="muted">Your focus</div><div class="big" style="font-size:34px">Get super fit</div><p style="margin:8px 0 0">Strength, power and a big engine. You can add surf ${SURF_COACH ? "skills" : "training"} any time.</p></div>` : !SURF_COACH ? `<div class="card"><div class="muted">Your surfing</div><div class="big" style="font-size:34px">${esc(p.start || p.level)}</div><p style="margin:8px 0 0">Your workouts build the strength, power and paddle fitness to match.</p></div>` : `<div class="card"><div class="muted">Surf level</div><div class="big" style="font-size:34px">${esc(p.level)}</div>${p.level !== p.skillLevel ? `<div class="muted">Skills: ${esc(p.skillLevel)}</div>` : ""}${p.age === "13 to 17" ? `<div class="muted">For school surfing, that's around NCEA ${esc(p.ncea)}</div>` : ""}
       ${next.length ? `<p style="margin:10px 0 4px"><b>Next skills to unlock</b></p><ul style="margin:0;padding-left:18px">${next.map(s => `<li>${esc(s[0])}</li>`).join("")}</ul>` : `<p>You've ticked every skill on the pathway. Now it's about sharpening it under pressure: heat strategy, wave selection and power.</p>`}</div>`}
-    ${!fitOnly(p) && (p.improve || []).length ? `<div class="card"><div class="muted">Working on</div><p style="margin:6px 0 0">${esc(p.improve.join(", "))}</p></div>` : ""}<div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${p.length ? ", " + esc(p.length) + " a session" : ""}${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase().replace("get super fit", "getting super fit").replace("get leaner", "getting leaner")) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}${(p.board || []).length ? " Rides: " + esc(p.board.join(", ").toLowerCase()) + "." : ""}${p.breaks ? " Home breaks: " + esc(p.breaks) + "." : ""}</p></div>
+    ${!fitOnly(p) && (p.improve || []).length ? `<div class="card"><div class="muted">${SURF_COACH ? "Working on" : "Training for"}</div><p style="margin:6px 0 0">${esc(p.improve.join(", "))}</p></div>` : ""}<div class="card"><div class="muted">Your training</div><p style="margin:6px 0 0">${esc(p.days || "3")} days a week${p.length ? ", " + esc(p.length) + " a session" : ""}${(p.goals || []).length ? ", focused on " + esc(p.goals.slice(0, 3).join(", ").toLowerCase().replace("get super fit", "getting super fit").replace("get leaner", "getting leaner")) : ""}.${p.weak ? " Extra work on: " + esc(p.weak) + "." : ""}${(p.board || []).length ? " Rides: " + esc(p.board.join(", ").toLowerCase()) + "." : ""}${p.breaks ? " Home breaks: " + esc(p.breaks) + "." : ""}</p></div>
     <button class="btn coral obig" id="odone">${C().solo ? "Start training" : `Start training with ${esc(C().name)}`}</button></div>`;
   ob = { step: OQ.length, a: {} };
   say(line(C(), "go"), true);
@@ -1944,7 +1957,7 @@ function obNext() {
   while (skipQ(ob.step)) ob.step++;
   if (ob.edit && ob.step >= OQ.length) { closeEdit(true); return; }
   if (ob.step >= OQ.length) {
-    const lv = skillLevel(ob.a.skills);
+    const lv = levelOf(ob.a);
     const ci = COMP.indexOf(ob.a.comp);
     profile = { ...ob.a, skillLevel: LEVELS[lv], level: (ci >= 2 && COMP_LEVEL[ci]) || LEVELS[lv], ncea: NCEA[lv], created: ymd(new Date()) }; store.set("sfc-profile", profile);
     showSummary(); return;

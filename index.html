@@ -42,7 +42,7 @@ button{font:inherit;cursor:pointer}
 header{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 h1{font-size:34px;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
 .sub{color:var(--mute)}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:20}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:20}
 nav.tabs button{border:0;background:none;color:var(--mute);padding:12px 4px;font-weight:700}
 nav.tabs button[aria-current=true]{color:var(--sea)}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
@@ -236,7 +236,7 @@ body.hasbar .wrap{padding-bottom:170px}
 <div id="slog" hidden><div class="bin" role="dialog" aria-labelledby="lname"><header><h1 id="lname">Log a session</h1><button class="btn ghost" id="lclose">Close</button></header><div id="llist"></div></div></div>
 <nav class="tabs" id="tabs">
   <button data-tab="today" aria-current="true">Today</button>
-  <button data-tab="path">Pathway</button>
+  <button data-tab="path" hidden>Pathway</button>
   <button data-tab="coach">Live coach</button>
   <button data-tab="progress">Progress</button>
 </nav>
@@ -269,6 +269,6 @@ body.hasbar .wrap{padding-bottom:170px}
   </div>
 </div>
 
-<script type="module" src="app.js?v=47"></script>
+<script type="module" src="app.js?v=48"></script>
 </body>
 </html>

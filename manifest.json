@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Wayfinder Fit",
   "short_name": "Wayfinder",
-  "description": "Surf fitness and coaching: your training week, surf log and a coach that watches your form.",
+  "description": "Surf fitness: your training week, set log and a coach that watches your form.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
