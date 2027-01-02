@@ -3,6 +3,7 @@ import { COACHES, LOOK_OPTIONS, coachById, line, avatar } from "./coaches.js";
 import { DEMOS, demoFor, drawDemo, poseAt } from "./demo.js";
 import * as acct from "./account.js?v=4";
 import { LV, SRC, SK, CP, LEVELTXT, TAGS, BREAKS, REGION_WORDS } from "./pathway.js";
+import { videoUrl } from "./videos.js?v=1";
 import { pickToday } from "./pick.js?v=1";
 import { analyse, feedback, metricsText, measure, FIX } from "./clips.js?v=1";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
@@ -431,7 +432,7 @@ function drawPaddle() {
     h += `<div class="card"><h3>${esc(title)}</h3><div class="muted">${esc(why)}</div>`;
     for (const id of ids) {
       const x = LIBBY[id]; if (!x) continue; const have = eq.has(x[3]);
-      h += `<div class="pex${have ? "" : " nogear"}"><div><b>${esc(x[1])}</b> <span class="tag">${x[4]} × ${esc(x[5])}</span>${have ? "" : ` <span class="tag">Not in your gear</span>`}<div class="muted">${esc(x[8])}</div></div>${PTIMER[id] ? `<button class="btn ghost" data-live="${PTIMER[id]}">⏱ Timer</button>` : ytLink(x[1])}</div>`;
+      h += `<div class="pex${have ? "" : " nogear"}"><div><b>${esc(x[1])}</b> <span class="tag">${x[4]} × ${esc(x[5])}</span>${have ? "" : ` <span class="tag">Not in your gear</span>`}<div class="muted">${esc(x[8])}</div></div>${PTIMER[id] ? `<button class="btn ghost" data-live="${PTIMER[id]}">⏱ Timer</button>` : ytLink(id, x[1])}</div>`;
     }
     h += `</div>`;
   }
@@ -1026,8 +1027,8 @@ function panelTile(key, label, text, body) {
   const on = openRow === key;
   return { tile: tile(label, text, `data-row="${key}" aria-expanded="${on}"`), panel: on ? `<div class="card panel">${body()}</div>` : "" };
 }
-// Real people doing the exercise: a YouTube search, next to the mentor's animated demo
-const ytLink = name => `<a class="btn ghost yt" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}" aria-label="Watch ${esc(name)} on YouTube">▶ YouTube</a>`;
+// Real people doing the exercise: the picked video, or a YouTube search until there is one (videos.js), next to the mentor's animated demo
+const ytLink = (id, name) => `<a class="btn ghost yt" target="_blank" rel="noopener" href="${videoUrl(id, name)}" aria-label="Watch ${esc(name)} on YouTube">▶ YouTube</a>`;
 function exerciseRow(e, date) {
   const [id, name, , reps, rest, live, cue] = e, sets = setsFor(e), k = `${date}_${id}`, r = LOG[k] || { s: [] };
   const n = Array.from({ length: sets }, (_, i) => r.s[i]?.d).filter(Boolean).length;
@@ -1042,7 +1043,7 @@ function exerciseRow(e, date) {
     return `<div class="muted">${esc(cue)} Rest ${rest}s.</div>
       ${tg ? `<div class="goal"><b>Today: ${tg.w ? esc(tg.w) + " kg × " : ""}${esc(tg.r)}</b> ${esc(tg.why)}</div>` : ""}
       <div class="sets">${rows}</div>
-      <div class="row exbtns">${lv ? `<button class="btn coral" data-live="${lv}">🎥 Coach me</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(lv || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">${C().solo ? "Demo" : "Watch " + esc(C().name.split(" ").pop())}</button>` : ""}${ytLink(name)}</div>
+      <div class="row exbtns">${lv ? `<button class="btn coral" data-live="${lv}">🎥 Coach me</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(lv || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">${C().solo ? "Demo" : "Watch " + esc(C().name.split(" ").pop())}</button>` : ""}${ytLink(id, name)}</div>
       ${lastTxt ? `<div class="lasttime">${lastTxt}</div>` : ""}<div class="breathcue">🌬 ${esc(breathFor(id))}</div>`;
   }, n >= sets);
 }
@@ -1716,7 +1717,7 @@ function openDemo(id, name, cue, live) {
     <div class="dstage"><canvas id="dcv"></canvas><div class="dcount" id="dcount"></div></div>
     <div class="dtip" id="dtip"></div>
     <div class="dctl"><button class="btn ghost" id="dslow" aria-pressed="false">Slow-mo</button><button class="btn ghost" id="dsound" aria-pressed="true">Voice on</button>${live ? `<button class="btn coral" data-live="${esc(live)}">🎥 Coach me live</button>` : ""}</div>
-    <p class="muted dnote">Your mentor talks you through it. <a target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">See real videos</a></p>`;
+    <p class="muted dnote">Your mentor talks you through it. <a target="_blank" rel="noopener" href="${videoUrl(id, name)}">See it on YouTube</a></p>`;
   el.hidden = false; document.body.style.overflow = "hidden";
   const clip = VIDS[`${c.id}/${demoFor(id, live)}`];
   if (clip) {
