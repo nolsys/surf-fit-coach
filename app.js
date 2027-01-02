@@ -407,7 +407,7 @@ function applyPaddleDay() {
 }
 function drawPaddle() {
   const eq = gearSet(profile), on = PLAN[todayIdx]?.paddle;
-  let h = `<div class="card pcard"><h3>The faster you paddle, the more waves you catch</h3><p class="muted">Build paddle speed in five parts: pull strength, paddle power, posture, the engine, and time in the water. Do a paddle session once or twice a week, on top of your plan or in place of an upper body day.</p>
+  let h = `<div class="card"><h3>The faster you paddle, the more waves you catch</h3><p class="muted">Build paddle speed in five parts: pull strength, paddle power, posture, the engine, and time in the water. Do a paddle session once or twice a week, on top of your plan or in place of an upper body day.</p>
   <div class="row">${on ? `<button class="btn" id="pundo">Back to today's plan</button>` : `<button class="btn coral" id="pgo">Do a paddle session today</button>`}</div></div>`;
   for (const [title, why, ids] of PADDLE) {
     h += `<div class="card"><h3>${esc(title)}</h3><div class="muted">${esc(why)}</div>`;
@@ -1741,8 +1741,8 @@ function drawPicker() {
   const ch = (k, vals, label) => `<div class="prow"><span>${label}</span><div class="sws">${vals.map(v => `<button class="pchip" data-k="${k}" data-v="${v}" aria-pressed="${look[k] === v}">${v}</button>`).join("")}</div></div>`;
   $("picker").innerHTML = `<div class="pin"><h2>${pk.first ? "Pick your mentor." : "Your mentor."}</h2><p class="muted osub">They watch your reps and cheer you on. Swap any time.</p>
     <button class="btn ghost psolo" id="psolo" aria-pressed="${coachSel?.id === "solo"}">Train without a mentor</button>
-    <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><div class="tag">${esc(c.tag)}</div><p>${pk.sug?.id === c.id ? `<b class="pwhy">Best match:</b> ${esc(pk.sug.why)}.` : esc(c.desc)}</p><button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button></div></div>
-    ${c.photos ? (c.photos.length > 1 ? `<div class="card"><div class="prow"><span>Look</span><div class="sws">${c.photos.map((p, i) => `<button class="sw" data-k="photo" data-v="${i}" aria-pressed="${+(look.photo || 0) === i}" style="width:56px;height:56px;background:url(${p}) ${(c.photoPos || [])[i] || "center"}/cover"></button>`).join("")}</div></div></div>` : "") : c.custom ? `<div class="card">${ch("hair", LOOK_OPTIONS.hair, "Hair")}${sw("hairColour", LOOK_OPTIONS.hairColour)}${sw("skin", LOOK_OPTIONS.skin)}${ch("build", LOOK_OPTIONS.build, "Build")}${sw("suit", LOOK_OPTIONS.suit)}</div>` : ""}
+    <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><span class="tag">${esc(c.tag)}</span><p>${pk.sug?.id === c.id ? `<b class="pwhy">Best match:</b> ${esc(pk.sug.why)}.` : esc(c.desc)}</p><button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button></div></div>
+    ${c.photos ? (c.photos.length > 1 ? `<div class="plook"><span class="muted">Look</span><div class="sws">${c.photos.map((p, i) => `<button class="sw" data-k="photo" data-v="${i}" aria-pressed="${+(look.photo || 0) === i}" style="width:44px;height:44px;background:url(${p}) ${(c.photoPos || [])[i] || "center"}/cover"></button>`).join("")}</div></div>` : "") : c.custom ? `<div class="card">${ch("hair", LOOK_OPTIONS.hair, "Hair")}${sw("hairColour", LOOK_OPTIONS.hairColour)}${sw("skin", LOOK_OPTIONS.skin)}${ch("build", LOOK_OPTIONS.build, "Build")}${sw("suit", LOOK_OPTIONS.suit)}</div>` : ""}
     <div class="pgrid">${COACHES.map(x => `<button class="pcard" data-coach="${x.id}" aria-pressed="${x.id === pk.id}"><span class="cav">${avatar(x, x.id === pk.id ? look : null)}</span><b>${esc(x.name)}</b>${pk.sug?.id === x.id ? `<span class="pbadge">Match</span>` : ""}</button>`).join("")}</div>
     <div class="row" style="position:sticky;bottom:0;background:var(--bg);padding:12px 0"><button class="btn coral" id="psave">Train with ${esc(c.name)}</button>${pk.first ? (ob ? `<button class="btn ghost" id="pback">Back</button>` : "") : `<button class="btn ghost" id="pclose">Cancel</button>`}</div></div>`;
 }
@@ -1946,7 +1946,7 @@ function drawOnb() {
   }
   const q = OQ[ob.step], v = ob.a[q.k];
   if (q.type === "start") return drawStart();
-  const bar = `<div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div>`;
+  const bar = `<div class="oprog">${OQ.map((q, i) => q.coach && !SURF_COACH ? "" : `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div>`;
   let body = "";
   if (q.type === "rate") body = `<div class="rates">${q.opts.map((o, i) => `<div class="rrow"><div class="rlab">${esc(o)}</div><div class="rseg">${RATE.map((r, j) => `<button class="rbtn" data-i="${i}" data-r="${j}" aria-pressed="${(v || {})[o] === j}">${r}</button>`).join("")}</div></div>`).join("")}</div>`;
   else if (q.type === "photos") body = `<div class="ophotos">${(v || []).map(src => `<img src="${src}" alt="">`).join("")}<label class="oadd">+ Add photo<input type="file" accept="image/*" capture="environment" id="ophoto" hidden></label></div>${ob.gearMsg ? `<p class="muted" style="margin-top:10px">${esc(ob.gearMsg)}</p>` : ""}`;
@@ -1961,7 +1961,7 @@ function drawStart() {
   const a = ob.a, fit = fitOnly(a), surfs = a.start && !fit;
   const tags = (key, opts) => `<div class="otags">${opts.map(o => `<button class="otag" data-sk="${key}" data-v="${esc(o)}" aria-pressed="${(a[key] || []).includes(o)}">${esc(o)}</button>`).join("")}</div>`;
   const ready = !!a.start;
-  $("onb").innerHTML = `<div class="oq"><div class="oprog">${OQ.map((_, i) => `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div><button class="olink oback" id="oback">${ob.edit ? "Cancel" : "Back"}</button><h2 class="oqt">${esc(OQ[0].title)}</h2>
+  $("onb").innerHTML = `<div class="oq"><div class="oprog">${OQ.map((q, i) => q.coach && !SURF_COACH ? "" : `<i class="${i <= ob.step ? "on" : ""}"></i>`).join("")}</div><button class="olink oback" id="oback">${ob.edit ? "Cancel" : "Back"}</button><h2 class="oqt">${esc(OQ[0].title)}</h2>
     <p class="muted osub">Tap everything that fits. ${ob.edit ? "Your plan updates to match." : SURF_COACH ? "Your mentor, plan and drills are built from this." : "Your mentor and workouts are built from it."}</p>
     <div class="osec">Fitness goals</div>${tags("goals", GOAL_OPTS)}
     <div class="osec">Your surfing right now</div><div class="otags">${START.map(o => `<button class="otag" data-sk="start" data-v="${esc(o)}" aria-pressed="${a.start === o}">${esc(o)}</button>`).join("")}</div>

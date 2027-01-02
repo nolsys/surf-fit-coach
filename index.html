@@ -149,6 +149,7 @@ header .coachchip .cav{width:32px;height:32px;border-radius:50%;overflow:hidden}
 .phero h3{font-size:24px;font-weight:800;text-transform:uppercase}
 .phero p{margin:4px 0 8px;font-size:14px;line-height:1.35}
 .pwhy{color:var(--coral)}
+.plook{display:flex;align-items:center;gap:10px;margin:8px 0}
 .pgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}
 .psolo{width:100%;margin:8px 0 2px}.psolo[aria-pressed="true"]{border-color:var(--coral);color:var(--coral)}
 .pcard{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:0 0 6px;font-size:13px;overflow:hidden;text-align:left;position:relative}
@@ -176,7 +177,7 @@ header .coachchip .cav{width:32px;height:32px;border-radius:50%;overflow:hidden}
 .bigb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:96px;padding:10px 6px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);text-align:center}
 .bigb b{font-size:14px;line-height:1.15}.bigb svg{color:var(--coral)}
 .bigb.main{background:var(--coral);border-color:var(--coral);color:#0a0f13}.bigb.main svg{color:inherit}
-.sback{width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);font-size:24px;line-height:1;padding:0 2px 4px 0}.sback+h1{flex:1}
+.sback{width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);font-size:30px;line-height:1;padding:0 2px 6px 0}.sback+h1{flex:1}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
 .tile{min-height:54px;padding:7px 28px 7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-align:left;position:relative}
 .tile span{display:block;color:var(--mute);font-size:12px;line-height:1.3}.tile b{display:block;font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -185,14 +186,14 @@ header .coachchip .cav{width:32px;height:32px;border-radius:50%;overflow:hidden}
 .panel .cycle{margin:0}
 @media(min-width:700px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* rest timer, breathing and targets */
-body.hasbar .wrap{padding-bottom:170px}
-#rbar{position:fixed;left:0;right:0;bottom:calc(49px + env(safe-area-inset-bottom));z-index:19;background:#0c1b2a;border-top:1px solid #1d3247;padding:10px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-#rbar .rt{font:800 36px/1 "Barlow Condensed";font-variant-numeric:tabular-nums;min-width:2.8em}
+body.hasbar .wrap{padding-bottom:130px}
+#rbar{position:fixed;left:0;right:0;bottom:calc(49px + env(safe-area-inset-bottom));z-index:19;background:#0c1b2a;border-top:1px solid #1d3247;padding:8px max(16px,env(safe-area-inset-left));display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#rbar .rt{font:800 30px/1 "Barlow Condensed";font-variant-numeric:tabular-nums;min-width:1.9em}
 #rbar.live .rt{color:var(--coral)}
-#rbar .rl{flex:1;font-size:14px;color:var(--mute);min-width:110px}
+#rbar .rl{flex:1;font-size:13px;line-height:1.25;color:var(--mute);min-width:0}
 #rbar .rbg{font:800 22px "Barlow Condensed";color:var(--coral);flex-basis:100%;order:5;font-variant-numeric:tabular-nums}
 #rbar .rbg:empty{display:none}
-#rbar button{height:40px;border-radius:8px;border:0;padding:0 12px;font-weight:700;background:#1d3247;color:var(--ink)}
+#rbar button{height:40px;border-radius:8px;border:0;padding:0 10px;font-size:14px;font-weight:700;background:#1d3247;color:var(--ink)}
 #rbar #rgo{background:var(--coral);color:#fff}
 #rtrack{position:absolute;left:0;top:0;height:3px;background:var(--coral);transition:width 1s linear}
 .breathcue{font-size:14px;color:var(--mute);margin-top:6px}.breathcue b{color:var(--ink)}
