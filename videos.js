@@ -38,6 +38,7 @@ export const VIDEOS = {
   medslam: "EsAhU1jHpiQ", // Med Ball Slams (Exercise Library) (Horton Barbell, 0:59)
   soleus: "4hx3sD8_M1s", // Soleus Calf Raise (AHP Suffolk, 0:28)
   kneeraise: "G6a5267YpHM", // Hanging knee raise: a first step toward hanging leg raises | technique and tips (FIT.nl, 0:20)
+  bandpress: "9NGo4lZd65o", // Banded Chest Press (RADCENTRE, 0:26)
   rowerg: "JunqWhTXTJs", // Basics of the Concept2 Rowing Technique (ErgFit (Concept2 NZ), 1:58)
   skierg: "B0lIgT5PHc8", // SkiErgTechnique | Learn How to Use the SkiErg | Concept2 (concept2usa, 1:36)
   burpee: "auBLPXO8Fww", // The Burpee (CrossFit, 0:52)
