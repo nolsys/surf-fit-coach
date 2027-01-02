@@ -3,7 +3,7 @@ import { COACHES, LOOK_OPTIONS, coachById, line, avatar } from "./coaches.js";
 import { DEMOS, demoFor, drawDemo, poseAt } from "./demo.js";
 import * as acct from "./account.js?v=4";
 import { LV, SRC, SK, CP, LEVELTXT, TAGS, BREAKS, REGION_WORDS } from "./pathway.js";
-import { videoUrl } from "./videos.js?v=4";
+import { pickFor, searchUrl } from "./videos.js?v=5";
 import { pickToday } from "./pick.js?v=1";
 import { analyse, feedback, metricsText, measure, FIX } from "./clips.js?v=1";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
@@ -432,7 +432,7 @@ function drawPaddle() {
     h += `<div class="card"><h3>${esc(title)}</h3><div class="muted">${esc(why)}</div>`;
     for (const id of ids) {
       const x = LIBBY[id]; if (!x) continue; const have = eq.has(x[3]);
-      h += `<div class="pex${have ? "" : " nogear"}"><div><b>${esc(x[1])}</b> <span class="tag">${x[4]} × ${esc(x[5])}</span>${have ? "" : ` <span class="tag">Not in your gear</span>`}<div class="muted">${esc(x[8])}</div></div>${PTIMER[id] ? `<button class="btn ghost" data-live="${PTIMER[id]}">⏱ Timer</button>` : ytLink(id, x[1])}</div>`;
+      h += `<div class="pex${have ? "" : " nogear"}"><div><b>${esc(x[1])}</b> <span class="tag">${x[4]} × ${esc(x[5])}</span>${have ? "" : ` <span class="tag">Not in your gear</span>`}<div class="muted">${esc(x[8])}</div></div><div class="pbtns">${PTIMER[id] ? `<button class="btn ghost" data-live="${PTIMER[id]}">⏱ Timer</button>` : ""}${pickFor(id) ? `<a class="btn ghost yt" target="_blank" rel="noopener" href="${pickFor(id).url}" aria-label="Watch ${esc(x[1])} on YouTube">▶ Video</a>${ytList(x[1], "More")}` : ytList(x[1], "▶ YouTube")}</div></div>`;
     }
     h += `</div>`;
   }
@@ -1027,8 +1027,14 @@ function panelTile(key, label, text, body) {
   const on = openRow === key;
   return { tile: tile(label, text, `data-row="${key}" aria-expanded="${on}"`), panel: on ? `<div class="card panel">${body()}</div>` : "" };
 }
-// Real people doing the exercise: the picked video, or a YouTube search until there is one (videos.js), next to the mentor's animated demo
-const ytLink = (id, name) => `<a class="btn ghost yt" target="_blank" rel="noopener" href="${videoUrl(id, name)}" aria-label="Watch ${esc(name)} on YouTube">▶ YouTube</a>`;
+// Real people doing the exercise (videos.js): the picked video up top, then YouTube's whole list so people can choose someone they like
+const ytList = (name, text) => `<a class="btn ghost yt" target="_blank" rel="noopener" href="${searchUrl(name)}" aria-label="See all the YouTube videos for ${esc(name)}">${text}</a>`;
+function videoCard(id, name) {
+  const v = pickFor(id); if (!v) return ytList(name, "▶ Choose a video on YouTube");
+  return `<a class="vid" target="_blank" rel="noopener" href="${v.url}" aria-label="Watch ${esc(name)} on YouTube: ${esc(v.title)}"><span class="vth"><img src="${v.img}" alt="" loading="lazy"><i>▶</i></span><span class="vtx"><b>${esc(v.title)}</b><span>${esc(v.by)} · ${esc(v.len)}</span></span></a>${ytList(name, "More videos to choose from")}`;
+}
+// No picture (offline, or YouTube's pictures blocked): the card keeps its play button
+document.addEventListener("error", e => { if (e.target.matches?.(".vth img")) e.target.remove(); }, true);
 function exerciseRow(e, date) {
   const [id, name, , reps, rest, live, cue] = e, sets = setsFor(e), k = `${date}_${id}`, r = LOG[k] || { s: [] };
   const n = Array.from({ length: sets }, (_, i) => r.s[i]?.d).filter(Boolean).length;
@@ -1040,10 +1046,10 @@ function exerciseRow(e, date) {
       rows += `<div class="big">${i + 1}</div><input inputmode="decimal" placeholder="${esc(pw)}" id="w-${k}-${i}" data-k="${k}" data-i="${i}" data-f="w" value="${esc(v.w)}" aria-label="Set ${i + 1} weight"><input inputmode="numeric" placeholder="${esc(pr)}" id="r-${k}-${i}" data-k="${k}" data-i="${i}" data-f="r" value="${esc(v.r)}" aria-label="Set ${i + 1} reps"><button class="tick" data-k="${k}" data-i="${i}" data-ex="${esc(id)}" aria-pressed="${!!v.d}" aria-label="Set ${i + 1} done">✓</button>`;
     }
     const lastTxt = last ? `Last time (${esc(last.date.slice(5))}): <b>${last.sets.map(s => `${esc(s.w || "BW")}×${esc(s.r || "?")}`).join(", ")}</b>` : "";
-    return `<div class="muted">${esc(cue)} Rest ${rest}s.</div>
+    return `<div class="vids">${videoCard(id, name)}</div><div class="muted">${esc(cue)} Rest ${rest}s.</div>
       ${tg ? `<div class="goal"><b>Today: ${tg.w ? esc(tg.w) + " kg × " : ""}${esc(tg.r)}</b> ${esc(tg.why)}</div>` : ""}
       <div class="sets">${rows}</div>
-      <div class="row exbtns">${lv ? `<button class="btn coral" data-live="${lv}">🎥 Coach me</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(lv || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">${C().solo ? "Demo" : "Watch " + esc(C().name.split(" ").pop())}</button>` : ""}${ytLink(id, name)}</div>
+      <div class="row exbtns">${lv ? `<button class="btn coral" data-live="${lv}">🎥 Coach me</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(lv || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">${C().solo ? "Demo" : "Watch " + esc(C().name.split(" ").pop())}</button>` : ""}</div>
       ${lastTxt ? `<div class="lasttime">${lastTxt}</div>` : ""}<div class="breathcue">🌬 ${esc(breathFor(id))}</div>`;
   }, n >= sets);
 }
@@ -1717,7 +1723,7 @@ function openDemo(id, name, cue, live) {
     <div class="dstage"><canvas id="dcv"></canvas><div class="dcount" id="dcount"></div></div>
     <div class="dtip" id="dtip"></div>
     <div class="dctl"><button class="btn ghost" id="dslow" aria-pressed="false">Slow-mo</button><button class="btn ghost" id="dsound" aria-pressed="true">Voice on</button>${live ? `<button class="btn coral" data-live="${esc(live)}">🎥 Coach me live</button>` : ""}</div>
-    <p class="muted dnote">Your mentor talks you through it. <a target="_blank" rel="noopener" href="${videoUrl(id, name)}">See it on YouTube</a></p>`;
+    <p class="muted dnote">Your mentor talks you through it. <a target="_blank" rel="noopener" href="${pickFor(id)?.url || searchUrl(name)}">See it on YouTube</a></p>`;
   el.hidden = false; document.body.style.overflow = "hidden";
   const clip = VIDS[`${c.id}/${demoFor(id, live)}`];
   if (clip) {

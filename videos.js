@@ -1,69 +1,70 @@
-// The best YouTube video for each exercise: exercise id -> YouTube video id (the 11 characters after v=).
-// An exercise with no video here gets a YouTube search for its name instead.
+// The best YouTube video for each exercise: exercise id -> [YouTube video id (the 11 characters after v=), title, channel, length].
+// An exercise with no video here shows only the button to YouTube's own list.
 export const VIDEOS = {
-  popup: "9rz-ucDwjVU", // How to Pop Up like Advanced Surfers - The Standard Take Off | How to Surf (Barefoot Surf, 5:26)
-  crossstep: "zFC-kclfJZs", // How to Cross Step on a Longboard? Step by Step Tutorial by Dana (Indo Surf Crew - Surf Coaching Journeys, 5:05)
-  lbcross: "zFC-kclfJZs", // How to Cross Step on a Longboard? Step by Step Tutorial by Dana (Indo Surf Crew - Surf Coaching Journeys, 5:05)
-  popupburpee: "K-EeleAVaVI", // Pop Up & Surfers Burpee (Performance Surf, 0:39)
-  deadbug: "GbSC02oU3To", // How to Do a Dead Bug: A Guide from Physical Therapists (Hinge Health, 1:12)
-  plank: "A2b2EmIg0dA", // How To Plank (Proper Form | Cues | Progressions) (E3 Rehab, 3:59)
-  hipopen: "Ot6EsGs1Wj8", // Hip Mobility - The 90/90 Transition - Guided by Dr. Jacob, DPT (Dr. Jacob, 1:53)
-  tspine: "snzLuyYgbVI", // Thoracic Rotation in Quadruped - Ask Doctor Jo (AskDoctorJo, 0:29)
-  copen: "5Hs7AfiMXgs", // Copenhagen Planks for Strength and Reducing Risk of Groin Injury (Science-Based) (E3 Rehab, 5:22)
-  pushup: "ZR1QBUtC1GY", // How to Do Push Ups: A Guide from Physical Therapists (Hinge Health, 1:05)
-  rdl: "uhghy9pFIPY", // How To Perform PERFECT Romanian Deadlifts | RDLs (Everything You Need To Know) (E3 Rehab, 12:54)
-  broad: "9BmPeTsFZYg", // ACL Injury Prevention Program: Plyometrics - Broad Jump (St. Elizabeth Healthcare, 1:05)
-  slbalance: "33VywqL14Bk", // ACL Injury Prevention Program: Neuromuscular Balance - Single Leg Balance - Lower Extremity Clocks (St. Elizabeth Healthcare, 1:25)
-  bounds: "XDBHOQoAa3w", // Lateral Bound with Stick (Champion Physical Therapy and Performance, 0:18)
-  invrow: "TNmIC0slenQ", // How to Perform the Barbell Inverted Row (Champion Physical Therapy and Performance, 0:26)
-  splitsq: "kkdmHTASZg8", // How to Perform A Bulgarian Split Squat |#AskSquatU Show Ep. 34| (Squat University, 4:33)
-  sldl: "v11cxXtmIx8", // How to do a single leg Romanian Dead Lift: POGO Physio (POGO Physio, 0:40)
-  kbswing: "PAhDt_0PjP4", // Improve Your Kettlebell Swing | StrongFirst (StrongFirst, 2:04)
-  ankle: "ElrpduJn92Y", // Knee To Wall Exercise for Ankle Mobility (Dr. Jess Harvey, Osteopath & Health Coach, 0:53)
-  jumpsq: "Vv9Cd8AwYZ0", // How to do a Squat Jump with Stabilization (NASM, 0:12)
-  chop: "THEm8esBpGc", // How to Perform a High-to-Low Cable Chop for Rotational Core Strength (PRO+ Sports Medicine Education, 0:12)
-  swimmer: "q8kPDJcfmlA", // How To Do Prone Swimmer Exercise for Shoulder Mobility (Tangelo - Seattle Chiropractor + Rehab, 1:15)
-  superman: "PKQlXa3qdJo", // Prone Superman - Ask Doctor Jo (AskDoctorJo, 0:24)
-  bandrow: "ZIAQvUA_wbs", // Seated Rows with Resistive Band - Ask Doctor Jo (AskDoctorJo, 0:33)
-  calf: "_hIgqJ0wNao", // Single leg calf raises: POGO Physio (POGO Physio, 0:45)
-  dbpress: "AuNRCrdhquE", // How to do a Two-Arm Dumbbell Chest Press | Proper Form & Technique | NASM (National Academy of Sports Medicine (NASM), 0:39)
-  incline: "JKnpHchOWPU", // How to do a Two-Arm Incline Dumbbell Chest Press | Proper Form & Technique | NASM (National Academy of Sports Medicine (NASM), 0:24)
-  pullup: "9yVGh3XbJ34", // How to do a Pull-Up | Proper Form & Technique | NASM (National Academy of Sports Medicine (NASM), 0:20)
-  goblet: "u7-HLtOglfM", // Dan John: Goblet Squat (Laree Draper, 3:22)
-  facepull: "bYsgk9SrJ48", // How to Do Band Pull Aparts: A Guide from Physical Therapists (Hinge Health, 1:11)
-  backsq: "rTCngG-KO-o", // How To Set up and Perform The Back Squat (Champion Physical Therapy and Performance, 1:31)
-  expush: "GR0ZL7f7u18", // Plyometric Push Up Tutorial | WATCH THIS! | Explosive Strength Training (Mike Dewar | J2FIT Strength & Conditioning, 0:46)
-  boxjump: "757ht_Y-fY0", // How to do a Box Jump-Up with Stabilization (National Academy of Sports Medicine (NASM), 0:20)
-  skater: "ViVoHbYwT-Y", // How to do a Ice Skater with Stabilization (National Academy of Sports Medicine (NASM), 0:12)
-  medslam: "EsAhU1jHpiQ", // Med Ball Slams (Exercise Library) (Horton Barbell, 0:59)
-  soleus: "4hx3sD8_M1s", // Soleus Calf Raise (AHP Suffolk, 0:28)
-  kneeraise: "G6a5267YpHM", // Hanging knee raise: a first step toward hanging leg raises | technique and tips (FIT.nl, 0:20)
-  bandpress: "9NGo4lZd65o", // Banded Chest Press (RADCENTRE, 0:26)
-  rowerg: "JunqWhTXTJs", // Basics of the Concept2 Rowing Technique (ErgFit (Concept2 NZ), 1:58)
-  skierg: "B0lIgT5PHc8", // SkiErgTechnique | Learn How to Use the SkiErg | Concept2 (concept2usa, 1:36)
-  burpee: "auBLPXO8Fww", // The Burpee (CrossFit, 0:52)
-  latpd: "JGeRYIZdojU", // How To Do A Lat Pulldown (PureGym, 0:13)
-  incrow: "f0bFCVXB8hc", // Exercise Tutorial: Chest Supported DB Row (Travis Tarrant, 2:50)
-  dbrow: "nU8zPEAlH4w", // How to Do Bent Over Rows: A Guide from Physical Therapists (Hinge Health, 1:11)
-  trapdl: "kpyCkyVIxjI", // How to Do a Trap Bar Deadlift (Phil Daru, 1:44)
-  rotthrow: "xmQfXggU2mU", // Med Ball Rotational Scoop (Champion Physical Therapy and Performance, 0:32)
-  ytw: "kvD49DSBY8Y", // Prone Y's and T's - middle & lower traps (Revival Performance Physical Therapy, 1:26)
-  toegrip: "ur_UcXzXsSc", // Towel Curls - Sports Medicine Rehab Exercises (Blue Ridge, 0:16)
-  cobra: "0_iu9E2M7X4", // Modified Cobra for Posture Correction | Reduce Neck & Back Tension (WAVE Physical Therapy + Pilates, 2:06)
-  bwsquat: "IHApHfNA2Ag", // How to Do a Deep Squat According to Physical Therapists (Hinge Health, 1:09)
-  bandsq: "VxQFtkSlaFs", // Free-squat stretch band exercise | Ohio State Medical Center (Ohio State Wexner Medical Center, 0:12)
-  swimsprint: "omkBPOvAuu8", // What Is High Elbow Swimming? | 4 Tips For Freestyle Swimming Technique (Global Triathlon Network, 5:39)
-  paddleswim: "JQXkazO49fU", // Improve Your Swim Power: How & Why To Use Hand Paddles (Global Triathlon Network, 6:06)
-  sled: "IDO9AL4QoEs", // Sled Push | Machine | Strength and Conditioning Exercises (Rehab My Patient, 0:45)
-  chinup: "la-1iRu4rUE", // Chin Ups | Upper Back | Strength and Conditioning Exercises (Rehab My Patient, 0:34)
-  climber: "GIEr1JgtdiU", // How to do a Mountain climber (Rehab My Patient, 0:29)
-  russian: "LvxwXwOop2g", // How to Russian Twist (LPS Athletic, 1:28)
-  paddlepull: "l1Eo25m3_-s", // Surf Exercise, Paddling Endurance, Lats & Tricep Band Pulls (Surf Strength Coach, 1:35)
-  lunge: "3zVrh37QqC8", // How to Do Lunges: A Guide from Physical Therapists (Hinge Health, 0:45)
-  lateral: "XPPfnSEATJA", // How to do a Dumbbell Lateral Raise (National Academy of Sports Medicine (NASM), 0:18)
-  squat: "rTCngG-KO-o", // How To Set up and Perform The Back Squat (Champion Physical Therapy and Performance, 1:31)
-  slam: "EsAhU1jHpiQ", // Med Ball Slams (Exercise Library) (Horton Barbell, 0:59)
-  row: "nU8zPEAlH4w", // How to Do Bent Over Rows: A Guide from Physical Therapists (Hinge Health, 1:11)
-  pullup2: "9yVGh3XbJ34", // How to do a Pull-Up | Proper Form & Technique | NASM (National Academy of Sports Medicine (NASM), 0:20)
+  popup: ["9rz-ucDwjVU", "How to Pop Up like Advanced Surfers - The Standard Take Off | How to Surf", "Barefoot Surf", "5:26"],
+  crossstep: ["zFC-kclfJZs", "How to Cross Step on a Longboard? Step by Step Tutorial by Dana", "Indo Surf Crew - Surf Coaching Journeys", "5:05"],
+  lbcross: ["zFC-kclfJZs", "How to Cross Step on a Longboard? Step by Step Tutorial by Dana", "Indo Surf Crew - Surf Coaching Journeys", "5:05"],
+  popupburpee: ["K-EeleAVaVI", "Pop Up & Surfers Burpee", "Performance Surf", "0:39"],
+  deadbug: ["GbSC02oU3To", "How to Do a Dead Bug: A Guide from Physical Therapists", "Hinge Health", "1:12"],
+  plank: ["A2b2EmIg0dA", "How To Plank (Proper Form | Cues | Progressions)", "E3 Rehab", "3:59"],
+  hipopen: ["Ot6EsGs1Wj8", "Hip Mobility - The 90/90 Transition - Guided by Dr. Jacob, DPT", "Dr. Jacob", "1:53"],
+  tspine: ["snzLuyYgbVI", "Thoracic Rotation in Quadruped - Ask Doctor Jo", "AskDoctorJo", "0:29"],
+  copen: ["5Hs7AfiMXgs", "Copenhagen Planks for Strength and Reducing Risk of Groin Injury (Science-Based)", "E3 Rehab", "5:22"],
+  pushup: ["ZR1QBUtC1GY", "How to Do Push Ups: A Guide from Physical Therapists", "Hinge Health", "1:05"],
+  rdl: ["uhghy9pFIPY", "How To Perform PERFECT Romanian Deadlifts | RDLs (Everything You Need To Know)", "E3 Rehab", "12:54"],
+  broad: ["9BmPeTsFZYg", "ACL Injury Prevention Program: Plyometrics - Broad Jump", "St. Elizabeth Healthcare", "1:05"],
+  slbalance: ["33VywqL14Bk", "ACL Injury Prevention Program: Neuromuscular Balance - Single Leg Balance - Lower Extremity Clocks", "St. Elizabeth Healthcare", "1:25"],
+  bounds: ["XDBHOQoAa3w", "Lateral Bound with Stick", "Champion Physical Therapy and Performance", "0:18"],
+  invrow: ["TNmIC0slenQ", "How to Perform the Barbell Inverted Row", "Champion Physical Therapy and Performance", "0:26"],
+  splitsq: ["kkdmHTASZg8", "How to Perform A Bulgarian Split Squat |#AskSquatU Show Ep. 34|", "Squat University", "4:33"],
+  sldl: ["v11cxXtmIx8", "How to do a single leg Romanian Dead Lift: POGO Physio", "POGO Physio", "0:40"],
+  kbswing: ["PAhDt_0PjP4", "Improve Your Kettlebell Swing | StrongFirst", "StrongFirst", "2:04"],
+  ankle: ["ElrpduJn92Y", "Knee To Wall Exercise for Ankle Mobility", "Dr. Jess Harvey, Osteopath & Health Coach", "0:53"],
+  jumpsq: ["Vv9Cd8AwYZ0", "How to do a Squat Jump with Stabilization", "NASM", "0:12"],
+  chop: ["THEm8esBpGc", "How to Perform a High-to-Low Cable Chop for Rotational Core Strength", "PRO+ Sports Medicine Education", "0:12"],
+  swimmer: ["q8kPDJcfmlA", "How To Do Prone Swimmer Exercise for Shoulder Mobility", "Tangelo - Seattle Chiropractor + Rehab", "1:15"],
+  superman: ["PKQlXa3qdJo", "Prone Superman - Ask Doctor Jo", "AskDoctorJo", "0:24"],
+  bandrow: ["ZIAQvUA_wbs", "Seated Rows with Resistive Band - Ask Doctor Jo", "AskDoctorJo", "0:33"],
+  calf: ["_hIgqJ0wNao", "Single leg calf raises: POGO Physio", "POGO Physio", "0:45"],
+  dbpress: ["AuNRCrdhquE", "How to do a Two-Arm Dumbbell Chest Press | Proper Form & Technique | NASM", "National Academy of Sports Medicine (NASM)", "0:39"],
+  incline: ["JKnpHchOWPU", "How to do a Two-Arm Incline Dumbbell Chest Press | Proper Form & Technique | NASM", "National Academy of Sports Medicine (NASM)", "0:24"],
+  pullup: ["9yVGh3XbJ34", "How to do a Pull-Up | Proper Form & Technique | NASM", "National Academy of Sports Medicine (NASM)", "0:20"],
+  goblet: ["u7-HLtOglfM", "Dan John: Goblet Squat", "Laree Draper", "3:22"],
+  facepull: ["bYsgk9SrJ48", "How to Do Band Pull Aparts: A Guide from Physical Therapists", "Hinge Health", "1:11"],
+  backsq: ["rTCngG-KO-o", "How To Set up and Perform The Back Squat", "Champion Physical Therapy and Performance", "1:31"],
+  expush: ["GR0ZL7f7u18", "Plyometric Push Up Tutorial | WATCH THIS! | Explosive Strength Training", "Mike Dewar | J2FIT Strength & Conditioning", "0:46"],
+  boxjump: ["757ht_Y-fY0", "How to do a Box Jump-Up with Stabilization", "National Academy of Sports Medicine (NASM)", "0:20"],
+  skater: ["ViVoHbYwT-Y", "How to do a Ice Skater with Stabilization", "National Academy of Sports Medicine (NASM)", "0:12"],
+  medslam: ["EsAhU1jHpiQ", "Med Ball Slams (Exercise Library)", "Horton Barbell", "0:59"],
+  soleus: ["4hx3sD8_M1s", "Soleus Calf Raise", "AHP Suffolk", "0:28"],
+  kneeraise: ["G6a5267YpHM", "Hanging knee raise: a first step toward hanging leg raises | technique and tips", "FIT.nl", "0:20"],
+  bandpress: ["9NGo4lZd65o", "Banded Chest Press", "RADCENTRE", "0:26"],
+  rowerg: ["JunqWhTXTJs", "Basics of the Concept2 Rowing Technique", "ErgFit (Concept2 NZ)", "1:58"],
+  skierg: ["B0lIgT5PHc8", "SkiErgTechnique | Learn How to Use the SkiErg | Concept2", "concept2usa", "1:36"],
+  burpee: ["auBLPXO8Fww", "The Burpee", "CrossFit", "0:52"],
+  latpd: ["JGeRYIZdojU", "How To Do A Lat Pulldown", "PureGym", "0:13"],
+  incrow: ["f0bFCVXB8hc", "Exercise Tutorial: Chest Supported DB Row", "Travis Tarrant", "2:50"],
+  dbrow: ["nU8zPEAlH4w", "How to Do Bent Over Rows: A Guide from Physical Therapists", "Hinge Health", "1:11"],
+  trapdl: ["kpyCkyVIxjI", "How to Do a Trap Bar Deadlift", "Phil Daru", "1:44"],
+  rotthrow: ["xmQfXggU2mU", "Med Ball Rotational Scoop", "Champion Physical Therapy and Performance", "0:32"],
+  ytw: ["kvD49DSBY8Y", "Prone Y's and T's - middle & lower traps", "Revival Performance Physical Therapy", "1:26"],
+  toegrip: ["ur_UcXzXsSc", "Towel Curls - Sports Medicine Rehab Exercises", "Blue Ridge", "0:16"],
+  cobra: ["0_iu9E2M7X4", "Modified Cobra for Posture Correction | Reduce Neck & Back Tension", "WAVE Physical Therapy + Pilates", "2:06"],
+  bwsquat: ["IHApHfNA2Ag", "How to Do a Deep Squat According to Physical Therapists", "Hinge Health", "1:09"],
+  bandsq: ["VxQFtkSlaFs", "Free-squat stretch band exercise | Ohio State Medical Center", "Ohio State Wexner Medical Center", "0:12"],
+  swimsprint: ["omkBPOvAuu8", "What Is High Elbow Swimming? | 4 Tips For Freestyle Swimming Technique", "Global Triathlon Network", "5:39"],
+  paddleswim: ["JQXkazO49fU", "Improve Your Swim Power: How & Why To Use Hand Paddles", "Global Triathlon Network", "6:06"],
+  sled: ["IDO9AL4QoEs", "Sled Push | Machine | Strength and Conditioning Exercises", "Rehab My Patient", "0:45"],
+  chinup: ["la-1iRu4rUE", "Chin Ups | Upper Back | Strength and Conditioning Exercises", "Rehab My Patient", "0:34"],
+  climber: ["GIEr1JgtdiU", "How to do a Mountain climber", "Rehab My Patient", "0:29"],
+  russian: ["LvxwXwOop2g", "How to Russian Twist", "LPS Athletic", "1:28"],
+  paddlepull: ["l1Eo25m3_-s", "Surf Exercise, Paddling Endurance, Lats & Tricep Band Pulls", "Surf Strength Coach", "1:35"],
+  lunge: ["3zVrh37QqC8", "How to Do Lunges: A Guide from Physical Therapists", "Hinge Health", "0:45"],
+  lateral: ["XPPfnSEATJA", "How to do a Dumbbell Lateral Raise", "National Academy of Sports Medicine (NASM)", "0:18"],
+  squat: ["rTCngG-KO-o", "How To Set up and Perform The Back Squat", "Champion Physical Therapy and Performance", "1:31"],
+  slam: ["EsAhU1jHpiQ", "Med Ball Slams (Exercise Library)", "Horton Barbell", "0:59"],
+  row: ["nU8zPEAlH4w", "How to Do Bent Over Rows: A Guide from Physical Therapists", "Hinge Health", "1:11"],
+  pullup2: ["9yVGh3XbJ34", "How to do a Pull-Up | Proper Form & Technique | NASM", "National Academy of Sports Medicine (NASM)", "0:20"],
 };
-export const videoUrl = (id, name) => /^[\w-]{11}$/.test(VIDEOS[id] || "") ? "https://www.youtube.com/watch?v=" + VIDEOS[id] : "https://www.youtube.com/results?search_query=" + encodeURIComponent(name + " exercise form");
+export const pickFor = id => { const v = VIDEOS[id]; return v && /^[\w-]{11}$/.test(v[0]) ? { url: "https://www.youtube.com/watch?v=" + v[0], img: "https://i.ytimg.com/vi/" + v[0] + "/mqdefault.jpg", title: v[1], by: v[2], len: v[3] } : null; };
+export const searchUrl = name => "https://www.youtube.com/results?search_query=" + encodeURIComponent(name + " exercise form");
