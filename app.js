@@ -3,6 +3,7 @@ import { COACHES, LOOK_OPTIONS, coachById, line, avatar } from "./coaches.js";
 import { DEMOS, demoFor, drawDemo, poseAt } from "./demo.js";
 import * as acct from "./account.js?v=4";
 import { LV, SRC, SK, CP, LEVELTXT, TAGS, BREAKS, REGION_WORDS } from "./pathway.js";
+import { pickToday } from "./pick.js?v=1";
 import { analyse, feedback, metricsText, measure, FIX } from "./clips.js?v=1";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 
@@ -355,7 +356,7 @@ function warmCard(p) {
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.warm) { const k = b.dataset.warm, j = +b.dataset.j, s = new Set(WARMD[k] || []); s.has(j) ? s.delete(j) : s.add(j);
-    for (const old of Object.keys(WARMD)) if (old.slice(0, 10) < ymd(now)) delete WARMD[old]; WARMD[k] = [...s]; store.set("sfc-warm", WARMD); render(); }
+    for (const old of Object.keys(WARMD)) if (old.slice(0, 10) < ymd(now)) delete WARMD[old]; WARMD[k] = [...s]; store.set("sfc-warm", WARMD); if (s.has(j) && s.size >= b.parentElement.children.length) advance(); else render(); }
   if (b.dataset.cyc) { setCycleWeek(+b.dataset.cyc); render(); }
 });
 
@@ -401,6 +402,23 @@ function paddleSession(p) {
   }
   return ex;
 }
+/* ---------------- Today's pick (rules in pick.js) ---------------- */
+const SORE = [["legs", "Legs"], ["upper", "Upper body"], ["core", "Core"], ["all", "All over"]];
+let TODAY = store.get("sfc-today", null); // today's soreness answer and any workout chosen by hand
+const todayState = () => TODAY && TODAY.date === ymd(now) ? TODAY : (TODAY = { date: ymd(now), sore: [], choose: null, full: false });
+const saveToday = x => { TODAY = { ...todayState(), ...x }; store.set("sfc-today", TODAY); };
+function lineFor(row) {
+  let [id, name, , equip, sets, reps, rest, live, cue, kind] = row; const band = ageBand(profile), young = band === "kid", teen = young || band === "spurt" || band === "teen";
+  if (young || band === "spurt" || (profile || {}).skillLevel === "Beginner") sets = Math.max(2, sets - 1);
+  if (young && equip === "db") cue += " Light weight, with an adult watching."; if (teen && reps === "5" && kind === "strength") reps = "8";
+  return [id, name, sets, reps, rest, live, cue];
+}
+function pick() {
+  const t = todayState(), eq = gearSet(profile), band = ageBand(profile), young = band === "kid" || band === "spurt";
+  if (PLAN[todayIdx]?.paddle) return { p: PLAN[todayIdx], why: "You picked paddle speed today." };
+  return pickToday({ log: LOG, plan: PLAN, days: parseInt((profile || {}).days, 10) || 3, lib: LIBBY, rows: LIB, sore: t.sore, choose: t.choose, full: t.full, today: ymd(now), monday: ymd(mondayOf(now)), line: lineFor, oneJump: young, jump: i => JUMPS.includes(i),
+    can: i => { const x = LIBBY[i]; return !!x && i !== "circuit" && eq.has(x[3]) && !((profile || {}).space?.avoid || []).includes(i) && !(JUMPS.includes(i) && (young || band === "senior")) && !(band === "kid" && x[2] === "lowerStrength" && x[9] === "power"); } }) || { p: PLAN[dayIdx], why: "" };
+}
 function applyPaddleDay() {
   const o = store.get("sfc-pday", null);
   if (o && o.date === ymd(now) && Array.isArray(o.ex)) PLAN[todayIdx] = { d: DN[todayIdx], name: "Paddle speed", ex: o.ex, paddle: true, was: PLAN[todayIdx]?.name };
@@ -425,7 +443,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "paddlebtn") openPaddle();
   else if (b.id === "pclose") closePaddle();
-  else if (b.id === "pgo") { store.set("sfc-pday", { date: ymd(now), ex: paddleSession(profile) }); applyPaddleDay(); dayIdx = todayIdx; closePaddle(); render(); scrollTo(0, 0); say("Paddle session. Let's get you catching more waves.", true); }
+  else if (b.id === "pgo") { store.set("sfc-pday", { date: ymd(now), ex: paddleSession(profile) }); applyPaddleDay(); dayIdx = todayIdx; pane = 0; closePaddle(); render(); scrollTo(0, 0); say("Paddle session. Let's get you catching more waves.", true); }
   else if (b.id === "pundo") { store.set("sfc-pday", null); if (profile) PLAN = buildPlan(profile); drawPaddle(); render(); }
 });
 
@@ -893,7 +911,7 @@ function startRest(sec, label, nx) {
 }
 // Called when a set is ticked done on the Today tab.
 function restAfterSet(exId, i) {
-  const p = PLAN[dayIdx], xi = p.ex.findIndex(x => x[0] === exId), e = p.ex[xi]; if (!e) return;
+  const p = pick().p, xi = p.ex.findIndex(x => x[0] === exId), e = p.ex[xi]; if (!e) return;
   const [, name, , , rest] = e, sets = setsFor(e); if (!rest) return;
   const nx = i + 1 < sets ? `${name}, set ${i + 2}.` : p.ex[xi + 1] ? `Next exercise, ${p.ex[xi + 1][1]}.` : "That was your last set. Great session.";
   const pat = BPAT[bpi++ % BPAT.length];
@@ -993,6 +1011,9 @@ document.addEventListener("click", e => {
 // Today has two views. Home: three big buttons and a few tiles. Session: the workout as one-line rows.
 // Tap a row or tile to open it; one is open at a time, so each view fits on about one screen.
 let openRow = "", inSession = false;
+const rowEl = k => [...document.querySelectorAll("[data-row]")].find(x => x.dataset.row === k);
+// When a row is finished, open the next thing to do
+function advance() { openRow = nextRow(pick().p, ymd(now)); render(); rowEl(openRow)?.scrollIntoView({ block: "center", behavior: "smooth" }); }
 const ICON = { go: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>', next: '<path d="M5 6h14v13H5zM5 10h14M9 3v4M15 3v4"/>', paddle: '<path d="M3 9c2.5 0 2.5-2 5-2s2.5 2 5 2 2.5-2 5-2c1.5 0 2 .7 3 1.300M3 14c2.5 0 2.500-2 5-2s2.500 2 5 2 2.500-2 5-2c1.500 0 2 .7 3 1.300M3 19c2.500 0 2.500-2 5-2s2.500 2 5 2 2.500-2 5-2c1.500 0 2 .7 3 1.300"/>', breath: '<path d="M3 9h10a2.500 2.500 0 1 0-2.500-2.500M3 13h15a2.500 2.500 0 1 1-2.500 2.500M3 17h7a2 2 0 1 1-2 2"/>' };
 const bigBtn = (id, icon, text, main) => `<button class="bigb${main ? " main" : ""}" id="${id}"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[icon]}</svg><b>${text}</b></button>`;
 function fold(key, title, side, body, done) {
@@ -1029,19 +1050,32 @@ function nextRow(p, date) {
   return !nx ? "" : begun(p, date) ? "ex:" + nx[0] : "warm";
 }
 const begun = (p, date) => (WARMD[date + "_" + p.d] || []).length > 0 || p.ex.some(e => (LOG[`${date}_${e[0]}`]?.s || []).some(s => s?.d));
+// Home is two panes side by side: the one workout picked for today, and everything else a swipe or tap away.
+let pane = 0;
 function renderToday() {
-  const p = PLAN[dayIdx], date = ymd(now);
+  const date = ymd(now), pk = pick(), p = pk.p, t = todayState();
   if (inSession && p.ex.length) {
-    return `<header><button class="sback" id="sback" aria-label="Back to Today">‹</button><h1>${esc(p.name)}</h1><span class="muted">${p.d} · ${p.ex.length} exercises</span></header>${warmCard(p)}${p.ex.map(e => exerciseRow(e, date)).join("")}`;
+    const cut = pk.all && p.ex.length < pk.all && !t.full;
+    return `<header><button class="sback" id="sback" aria-label="Back to Today">‹</button><h1>${esc(p.name)}</h1><span class="muted">${p.ex.length} exercises</span></header>${warmCard(p)}${p.ex.map(e => exerciseRow(e, date)).join("")}${cut ? `<button class="olink" id="dofull">Do all ${pk.all} exercises</button>` : ""}`;
   }
-  const w = cycleWeek(), ps = profile ? [panelTile("cycle", `Week ${w} of 4`, `${CYCLE[w - 1][0]} week`, cycleBar), goalsCard(), spaceCard()].filter(Boolean) : [];
-  const main = !p.ex.length ? bigBtn("startbtn", "next", "Next workout", true) : bigBtn("startbtn", "go", !nextRow(p, date) ? "All done ✓" : begun(p, date) ? "Keep going" : "Start workout", true);
+  const left = nextRow(p, date), on = begun(p, date), sets = p.ex.reduce((n, e) => n + (LOG[`${date}_${e[0]}`]?.s || []).filter(s => s?.d).length, 0), mins = Math.max(10, Math.round((parseInt((profile || {}).length, 10) || 45) * Math.min(1, p.ex.length / (pk.all || p.ex.length)) / 5) * 5);
+  const day = PLAN[dayIdx], w = cycleWeek(), ps = profile ? [panelTile("cycle", `Week ${w} of 4`, `${CYCLE[w - 1][0]} week`, cycleBar), goalsCard(), spaceCard()].filter(Boolean) : [];
   return `<header><h1>Wayfinder <span style="color:var(--coral)">Fit</span></h1><button class="coachchip" id="coachchip" aria-label="Change your mentor"><span class="cav">${avatar(C(), myLook())}</span><b>${C().solo ? "No mentor" : esc(C().name)}</b></button></header>
-  <div class="days">${PLAN.map((x, i) => `<button class="day${i === todayIdx ? " now" : ""}${x.ex.length ? " on" : ""}" data-day="${i}" aria-pressed="${i === dayIdx}"${i === todayIdx ? ' aria-label="' + x.d + ', today"' : ""}>${x.d}</button>`).join("")}</div>
-  <div class="banner"><h2>${esc(p.name)}</h2><div class="bmeta">${!p.ex.length ? (fitOnly(profile) ? "Walk, swim or an easy ride. Recovery is training too." : "Surf if there are waves. Recovery is training too.") : `${p.ex.length} exercises${profile ? " · about " + esc(profile.length || "45 minutes") : ""}`}</div></div>
-  <div class="bigs">${main}${bigBtn("paddlebtn", "paddle", "Paddle speed")}${bigBtn("breathbtn", "breath", "Breathwork")}</div>
-  <div class="tiles">${ps.map(x => x.tile).join("")}${profile ? tile(`${parseInt(profile.days, 10) || 3} days a week`, "Edit my plan", 'id="editplan"') : ""}${profile && !fitOnly(profile) ? tile("My surfing", esc(profile.breaks || "Add my breaks"), 'id="editsurf"') : ""}</div>${ps.map(x => x.panel).join("")}
-  ${surfWeekCard()}${focusCard()}${profile && acctOn() ? `<button class="olink" id="acctbtn">${acctUser ? "Account" : "Save my plan"}</button>` : ""}`;
+  <div class="panes" id="panes"><section class="pane" aria-label="Today's workout">
+    <div class="hero"><div class="hlab">${left ? "Today" : "Done for today"}</div><h2>${esc(p.name)}</h2><div class="bmeta">${left ? `${p.ex.length} exercises · about ${p.easy ? 15 : mins} minutes` : `${sets} sets ticked off. Nice work.`}</div>
+      ${left ? `<p class="hwhy">${esc(pk.why)}${pk.note ? " " + esc(pk.note) : ""}</p>` : ""}
+      <button class="btn coral hgo" id="gobtn">${!left ? "See what you did" : on ? "Keep going" : "Start"}</button></div>
+    ${left ? `<div class="sorebox"><div class="soreq"><b>Sore anywhere?</b> Tap it to change the workout.</div><div class="otags">${SORE.map(([k, n]) => `<button class="otag" data-sore="${k}" aria-pressed="${t.sore.includes(k)}">${n}</button>`).join("")}</div></div>` : ""}
+    <button class="fold more" data-pane="1"><b>More</b><span>Your week, paddle speed, breathwork ›</span></button>
+  </section><section class="pane" aria-label="More">
+    <button class="olink oback" data-pane="0">‹ Today's workout</button>
+    <div class="days">${PLAN.map((x, i) => `<button class="day${i === todayIdx ? " now" : ""}${x.ex.length ? " on" : ""}" data-day="${i}" aria-pressed="${i === dayIdx}"${i === todayIdx ? ' aria-label="' + x.d + ', today"' : ""}>${x.d}</button>`).join("")}</div>
+    <div class="banner"><div><h2>${esc(day.name)}</h2><div class="bmeta">${day.ex.length ? `${day.ex.length} exercises` : fitOnly(profile) ? "Walk, swim or an easy ride." : "Surf if there are waves."}</div></div>${day.ex.length ? `<button class="btn ghost" id="startbtn">Do this today</button>` : ""}</div>
+    <div class="bigs">${bigBtn("paddlebtn", "paddle", "Paddle speed")}${bigBtn("breathbtn", "breath", "Breathwork")}</div>
+    <div class="tiles">${ps.map(x => x.tile).join("")}${profile ? tile(`${parseInt(profile.days, 10) || 3} days a week`, "Edit my plan", 'id="editplan"') : ""}${profile && !fitOnly(profile) ? tile("My surfing", esc(profile.breaks || "Add my breaks"), 'id="editsurf"') : ""}</div>${ps.map(x => x.panel).join("")}
+    ${surfWeekCard()}${focusCard()}${profile && acctOn() ? `<button class="olink" id="acctbtn">${acctUser ? "Account" : "Save my plan"}</button>` : ""}
+    <p class="note">How your workout is picked: simple rules, not AI. It looks at what you trained in the last few days, what's left this week, what's sore, how much you usually finish and what you usually leave out.</p>
+  </section></div>`;
 }
 function renderCoachTab() {
   return `<header><div><h1>Live coach</h1><div class="sub">Prop your phone up, step back, and lift. The coach watches and talks.</div></div></header>
@@ -1073,6 +1107,8 @@ function fillVoices() {
 function render() {
   $("app").innerHTML = tab === "today" ? renderToday() : tab === "path" ? renderPathway() : tab === "coach" ? renderCoachTab() : renderProgress();
   const bar = tab === "today" && inSession && (openRow.startsWith("ex:") || !!rIv); $("rbar").hidden = !bar; document.body.classList.toggle("hasbar", bar); drawRest();
+  const ps = $("panes"); if (ps) { const fit = () => { ps.style.height = ps.children[pane].offsetHeight + "px"; }; ps.scrollLeft = pane * ps.clientWidth; fit(); // as tall as the pane you are on, so the short one has nothing to scroll
+    ps.onscroll = () => { if (!ps.clientWidth) return; const k = Math.round(ps.scrollLeft / ps.clientWidth); if (k !== pane) { pane = k; fit(); } }; }
   if (tab === "coach") fillVoices();
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-current", b.dataset.tab === tab));
 }
@@ -1083,17 +1119,23 @@ document.addEventListener("input", e => {
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "coachchip") { openPicker(); return; }
-  if (b.dataset.tab) { tab = b.dataset.tab; inSession = false; openRow = ""; render(); scrollTo(0, 0); return; }
+  if (b.dataset.tab) { tab = b.dataset.tab; inSession = false; openRow = ""; pane = 0; render(); scrollTo(0, 0); return; }
   if (b.dataset.day) { dayIdx = +b.dataset.day; openRow = ""; render(); return; }
-  if (b.id === "startbtn") {
-    if (!PLAN[dayIdx].ex.length) { for (let i = 1; i <= 7; i++) { const d = (dayIdx + i) % 7; if (PLAN[d].ex.length) { dayIdx = d; break; } } render(); return; }
-    openRow = begun(PLAN[dayIdx], ymd(now)) ? nextRow(PLAN[dayIdx], ymd(now)) : ""; inSession = true; render(); scrollTo(0, 0);
-    if (openRow) [...document.querySelectorAll("[data-row]")].find(x => x.dataset.row === openRow)?.scrollIntoView({ block: "nearest" }); return;
+  if (b.id === "gobtn" || b.id === "startbtn") {
+    if (b.id === "startbtn") { if (PLAN[todayIdx]?.paddle && dayIdx !== todayIdx) { store.set("sfc-pday", null); PLAN = buildPlan(profile); } saveToday({ choose: dayIdx, sore: [] }); pane = 0; }
+    openRow = nextRow(pick().p, ymd(now)); inSession = true; render(); scrollTo(0, 0);
+    if (openRow && openRow !== "warm") rowEl(openRow)?.scrollIntoView({ block: "center" }); return;
   }
+  if (b.dataset.sore) {
+    const k = b.dataset.sore, s = new Set(todayState().sore), on = s.has(k); if (k === "all" && !on) s.clear(); else s.delete("all"); on ? s.delete(k) : s.add(k);
+    saveToday({ sore: [...s], choose: null }); render(); return;
+  }
+  if (b.dataset.pane) { const el = $("panes"); const to = +b.dataset.pane; el?.scrollTo?.({ left: to * el.clientWidth, behavior: "smooth" }); scrollTo(0, 0); return; }
+  if (b.id === "dofull") { saveToday({ full: true }); render(); return; }
   if (b.id === "sback") { inSession = false; openRow = ""; render(); scrollTo(0, 0); return; }
   if (b.dataset.row) { // keep the tapped row where it was while the others open and close around it
     const k = b.dataset.row, y = b.getBoundingClientRect().top; openRow = openRow === k ? "" : k; render();
-    const el = [...document.querySelectorAll("[data-row]")].find(x => x.dataset.row === k); if (el) { scrollBy(0, el.getBoundingClientRect().top - y); el.focus({ preventScroll: true }); }
+    const el = rowEl(k); if (el) { scrollBy(0, el.getBoundingClientRect().top - y); el.focus({ preventScroll: true }); }
     return;
   }
   if (b.dataset.demo) { openDemo(b.dataset.demo, b.dataset.name, b.dataset.cue, b.dataset.dlive); return; }
@@ -1106,6 +1148,8 @@ document.addEventListener("click", e => {
     }
     store.set("sfc-log", LOG);
     if (v.d) { sayK(["setDone" + (+b.dataset.i + 1)], line(C(), "setDone", { n: +b.dataset.i + 1 })); if (b.dataset.ex) restAfterSet(b.dataset.ex, +b.dataset.i); }
+    const e = pick().p.ex.find(x => x[0] === b.dataset.ex);
+    if (v.d && e && Array.from({ length: setsFor(e) }, (_, i) => r.s[i]?.d).every(Boolean)) { advance(); return; }
     render(); return;
   }
 });

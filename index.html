@@ -166,14 +166,22 @@ header .coachchip .cav{width:32px;height:32px;border-radius:50%;overflow:hidden}
 @media(max-width:420px){.phero{grid-template-columns:100px 1fr}.pbig{width:100px;height:100px}}
 #replay video,#replay canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .rctl{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:12px 16px;background:linear-gradient(#0000,#000c)}
+/* Today: one workout, with everything else a swipe away */
+.panes{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;margin:0 -16px;align-items:flex-start}.panes::-webkit-scrollbar{display:none}
+.pane{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;padding:0 16px}
+.hero{background:linear-gradient(150deg,#0f3b4a 0%,#0a1d26 60%,#0a0f13 100%);border:1px solid #1d4a5a;border-radius:14px;padding:22px 18px 18px}
+.hlab{color:var(--coral);font-weight:700;font-size:14px}.hero h2{font-size:clamp(38px,11vw,54px);font-weight:800;text-transform:uppercase;line-height:.98;margin:4px 0 8px}
+.hwhy{font-size:16px;line-height:1.4;margin:14px 0 0}.hgo{width:100%;min-height:64px;font-size:19px;margin-top:20px;border-radius:10px}
+.sorebox{margin:16px 0}.soreq{margin-bottom:8px;color:var(--mute)}.soreq b{color:var(--ink)}.more{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:48px;padding:8px 14px;color:var(--ink);text-align:left}.more span{color:var(--mute);font-size:13px}
+.pane .oback{margin:0 0 8px;min-height:36px}.pane .banner{display:flex;justify-content:space-between;align-items:center;gap:10px}.pane .banner .btn{flex:none}
 /* Today's rows: one line each, tap to open */
 .fold{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:6px}.fold.on{border-color:var(--coral)}
 .fhead{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:42px;padding:6px 12px;border:0;background:none;color:var(--ink);text-align:left}
 .fhead b{font-weight:600;font-size:15px;line-height:1.2}.fhead span{flex:none}
 .fold.done .fhead b{color:var(--mute)}.fold.done .fhead span{color:var(--ok)}
 .fbody{padding:0 12px 12px}
-.bigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.bigb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:96px;padding:10px 6px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);text-align:center}
+.bigs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.bigb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;padding:10px 6px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);text-align:center}
 .bigb b{font-size:14px;line-height:1.15}.bigb svg{color:var(--coral)}
 .bigb.main{background:var(--coral);border-color:var(--coral);color:#0a0f13}.bigb.main svg{color:inherit}
 .sback{width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--card);color:var(--ink);font-size:30px;line-height:1;padding:0 2px 6px 0}.sback+h1{flex:1}
