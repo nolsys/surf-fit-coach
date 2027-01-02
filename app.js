@@ -13,6 +13,9 @@ const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
    Clip coach and the surf-skill questions in setup. Nothing is deleted while it's off: saved pathway progress,
    surf logs and clips stay on the phone and keep syncing (SYNC_KEYS in account.js), ready for when it's on. */
 const SURF_COACH = false;
+// Spoken voice: false = the app never speaks (no greeting, mentor lines or workout cues, and no voice settings), whatever a phone has saved.
+// Anything that was only spoken shows as text instead. Beeps stay. Turn back on once the real mentor voices are ready.
+const VOICE = false;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -50,9 +53,9 @@ let AUD = null; fetch("audio/manifest.json").then(r => r.json()).then(j => { AUD
 const aEl = new Audio(); let aq = [], aId = "";
 function hasClips(keys, id = C().id) { const m = AUD?.[id]; return !!m && keys.every(k => m[k]); }
 function nextClip() { const k = aq.shift(); if (!k) return; aEl.src = `audio/${aId}/${k}.mp3`; aEl.onended = nextClip; aEl.play().catch(() => {}); }
-function playKeys(keys, id = C().id) { aEl.pause(); aq = keys.slice(); aId = id; nextClip(); }
+function playKeys(keys, id = C().id) { if (!VOICE) return; aEl.pause(); aq = keys.slice(); aId = id; nextClip(); }
 // Speak recorded clips if this coach has them all, otherwise fall back to the phone voice.
-function sayK(keys, text, force) { if (hasClips(keys)) { try { speechSynthesis.cancel(); } catch {} playKeys(keys); } else say(text, force); }
+function sayK(keys, text, force) { if (!VOICE) return; if (hasClips(keys)) { try { speechSynthesis.cancel(); } catch {} playKeys(keys); } else say(text, force); }
 
 /* ---------------- Plan ---------------- */
 // [id, name, sets, reps, rest seconds, live coach key or null, cue]
@@ -444,7 +447,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.id === "paddlebtn") openPaddle();
   else if (b.id === "pclose") closePaddle();
-  else if (b.id === "pgo") { store.set("sfc-pday", { date: ymd(now), ex: paddleSession(profile) }); applyPaddleDay(); dayIdx = todayIdx; pane = 0; closePaddle(); render(); scrollTo(0, 0); say("Paddle session. Let's get you catching more waves.", true); }
+  else if (b.id === "pgo") { store.set("sfc-pday", { date: ymd(now), ex: paddleSession(profile) }); applyPaddleDay(); dayIdx = todayIdx; pane = 0; closePaddle(); render(); scrollTo(0, 0); tell("Paddle session. Let's get you catching more waves."); }
   else if (b.id === "pundo") { store.set("sfc-pday", null); if (profile) PLAN = buildPlan(profile); drawPaddle(); render(); }
 });
 
@@ -609,7 +612,7 @@ document.addEventListener("click", e => {
   if (b.dataset.ltype) { keepLog(); slog.type = b.dataset.ltype; drawLog(); return; }
   if (b.dataset.lw) { keepLog(); const s = new Set(slog.work); s.has(b.dataset.lw) ? s.delete(b.dataset.lw) : s.add(b.dataset.lw); slog.work = [...s]; drawLog(); return; }
   if (b.dataset.lf) { keepLog(); slog.feel = +b.dataset.lf; drawLog(); return; }
-  if (b.id === "lsave") { keepLog(); if (slog.type === "skate") slog.waves = ""; SURF.push({ d: ymd(now), ...slog }); store.set("sfc-surf", SURF); closeLog(); render(); say(slog.type === "skate" ? "Skate session logged." : "Surf logged. Nice work.", true); return; }
+  if (b.id === "lsave") { keepLog(); if (slog.type === "skate") slog.waves = ""; SURF.push({ d: ymd(now), ...slog }); store.set("sfc-surf", SURF); closeLog(); render(); tell(slog.type === "skate" ? "Skate session logged." : "Surf logged. Nice work."); return; }
   if (b.id === "visbtn") { openBreath(); return; }
 });
 
@@ -660,7 +663,7 @@ document.addEventListener("change", async e => {
       const out = await aiCall("room", { images, library: LIB.map(x => [x[0], x[1], x[3]]) });
       profile = { ...profile, gear: [...new Set([...(profile.gear || []).filter(g => g !== "Just my body" || !out.gear.length), ...out.gear])], space: { d: ymd(now), avoid: out.avoid || [], ceiling: out.ceiling, floor: out.floor, notes: out.notes || [] } };
       store.set("sfc-profile", profile); PLAN = buildPlan(profile); applyPaddleDay(); render();
-      say("Your workouts now fit your space.", true);
+      tell("Your workouts now fit your space.");
     } catch (err) { if ($("roommsg")) $("roommsg").textContent = err.message || "That couldn't be read."; }
     t.value = "";
   }
@@ -862,7 +865,7 @@ document.addEventListener("click", e => {
     const until = new Date(now); until.setDate(until.getDate() + 28);
     setFocus({ mod: CL.mod, ids: clipPlanIds().slice(0, 4), d: ymd(now), until: ymd(until) });
     if (isSkill(CL.mod) && !PATH.work.includes(CL.mod)) { PATH.work = [...PATH.work, CL.mod].slice(-3); savePath(); }
-    drawClipBody(); say("Added. Your next four weeks of workouts lean into this.", true); return;
+    drawClipBody(); tell("Added. Your next four weeks of workouts lean into this."); return;
   }
   if (b.id === "clshare") { shareClip(); return; }
 });
@@ -918,7 +921,7 @@ function restAfterSet(exId, i) {
   const pat = BPAT[bpi++ % BPAT.length];
   startRest(rest, `${name} · set ${i + 1} done`, nx);
   guideBreath(rest, pat, 9000); // after the mentor's set-done line, explain the breathing, then guide it
-  gT.push(setTimeout(() => say(`Rest ${rest} seconds. ${pat.intro}`, true), 3200));
+  gT.push(setTimeout(() => { if (VOICE) say(`Rest ${rest} seconds. ${pat.intro}`, true); else $("rbg").textContent = pat.intro; }, 3200));
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("#rbar button"); if (!b) return;
@@ -990,8 +993,8 @@ function bRun(x) {
   const next = () => {
     const p = st[i++];
     if (!p) { $("bphase").textContent = "Done"; $("bcount").textContent = ""; $("bround").textContent = "Nice work."; c.style.transitionDuration = "1.5s"; c.style.transform = "scale(.5)"; say("Done. Nice work.", true); return; }
-    $("bphase").textContent = p.l; c.style.transitionDuration = p.sec + "s"; c.style.transform = `scale(${p.sc})`; say(p.say, true);
-    $("bround").textContent = x.script ? `Part ${p.rd} of ${total}` : `Round ${p.rd} of ${total}`;
+    $("bphase").textContent = !VOICE && x.table ? p.say : p.l; c.style.transitionDuration = p.sec + "s"; c.style.transform = `scale(${p.sc})`; say(p.say, true);
+    $("bround").textContent = x.script ? `Part ${p.rd} of ${total}${VOICE ? "" : ". No voice yet, so read along"}` : `Round ${p.rd} of ${total}`;
     let left = p.sec; $("bcount").textContent = fmt(left); clearInterval(bTick);
     bTick = setInterval(() => { left--; $("bcount").textContent = fmt(Math.max(0, left)); if (x.table && p.l === "Hold" && left === 10) say("Ten seconds.", true); }, 1000);
     bTimer = setTimeout(next, p.sec * 1000);
@@ -1087,11 +1090,11 @@ function renderToday() {
   </section></div>`;
 }
 function renderCoachTab() {
-  return `<header><div><h1>Live coach</h1><div class="sub">Prop your phone up, step back, and lift. The coach watches and talks.</div></div></header>
-  <div class="card"><h3>Pick a movement</h3><div class="muted">Every exercise in your plan has a live coach. Cardio pieces use a talking interval timer.</div>
+  return `<header><div><h1>Live coach</h1><div class="sub">Prop your phone up, step back, and lift. ${VOICE ? "The coach watches and talks." : "The coach watches and shows you what to fix."}</div></div></header>
+  <div class="card"><h3>Pick a movement</h3><div class="muted">Every exercise in your plan has a live coach. Cardio pieces use ${VOICE ? "a talking" : "an"} interval timer.</div>
   <div class="row" style="flex-wrap:wrap;gap:8px">${Object.entries(LIVE).map(([k, n]) => `<button class="btn ${k.startsWith("t_") ? "ghost" : ""}" data-live="${k}">${esc(n)}</button>`).join("")}</div></div>
-  <div class="card"><h3>Coach voice</h3><div class="muted">Each mentor has their own voice. Pick a different one for your mentor here if you like. Voices you download in iPhone Settings, Accessibility, Read &amp; Speak, Voices show up here.</div>
-  <div class="row"><select id="vsel" aria-label="Coach voice" style="height:44px;border-radius:10px;font:600 16px Barlow;padding:0 10px;flex:1;min-width:0"></select><button class="btn" id="vtest">Test</button></div></div>
+  ${VOICE ? `<div class="card"><h3>Coach voice</h3><div class="muted">Each mentor has their own voice. Pick a different one for your mentor here if you like. Voices you download in iPhone Settings, Accessibility, Read &amp; Speak, Voices show up here.</div>
+  <div class="row"><select id="vsel" aria-label="Coach voice" style="height:44px;border-radius:10px;font:600 16px Barlow;padding:0 10px;flex:1;min-width:0"></select><button class="btn" id="vtest">Test</button></div></div>` : ""}
   <p class="note">The coach is a guide based on body angles from your camera, not a medical assessment. Video stays on your phone.</p>`;
 }
 function renderProgress() {
@@ -1106,6 +1109,7 @@ function renderProgress() {
 let tab = "today";
 document.querySelector('#tabs [data-tab="path"]').hidden = !SURF_COACH;
 function fillVoices() {
+  if (!VOICE) { $("vsel2").hidden = true; $("exsel").style.flex = "1 1 100%"; return; }
   if (!("speechSynthesis" in window)) return;
   for (const sel of [$("vsel"), $("vsel2")]) { if (!sel) continue;
   var vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)).sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
@@ -1200,8 +1204,16 @@ document.addEventListener("change", e => { if (e.target.id === "vsel" || e.targe
 document.addEventListener("click", e => { if (e.target.id === "vtest") say("Nice one. Chest up. Sweet as, that was a great set.", true); });
 const PRAISE = ["Nice one", "Good rep", "Lovely", "That's it", "Sweet as", "Nailed it"];
 const praise = () => PRAISE[Math.floor(Math.random() * PRAISE.length)];
+// A short line with nowhere else to show: spoken when the voice is on, otherwise on screen for a few seconds.
+let toastT = 0;
+function tell(t) {
+  if (VOICE) return say(t, true); if (!t) return;
+  let el = $("toast"); if (!el) { el = document.createElement("div"); el.id = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+  el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 4000);
+}
+document.addEventListener("pointerdown", () => { const el = $("toast"); if (el) el.hidden = true; });
 function say(t, force) {
-  if (!("speechSynthesis" in window)) return;
+  if (!VOICE || !("speechSynthesis" in window)) return;
   const n = performance.now(); if (!force && n - lastSaid < 2200) return; lastSaid = n;
   speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t);
   const v = pickVoice(); if (v) u.voice = v;
@@ -1613,7 +1625,7 @@ async function openCoach(ex) {
   $("coach").hidden = false; $("summary").hidden = true; resetSet();
   if (!introDone && hasClips(["intro"])) playKeys(["intro"]); else say(`${introDone ? LIVE[ex] + "." : line(C(), "intro")} ${SETUP[ex]}`, true); introDone = true; $("cav").innerHTML = avatar(C(), myLook());
   if (TIMERS[ex]) { cancelAnimationFrame(raf); $("meter").textContent = SETUP[ex]; loop(); return; }
-  try { await Promise.all([loadModel(), startCamera()]); $("meter").textContent = "Ready"; loop(); }
+  try { await Promise.all([loadModel(), startCamera()]); $("meter").textContent = VOICE ? "Ready" : SETUP[ex]; loop(); }
   catch (err) {
     $("cue").textContent = location.protocol !== "https:" && location.hostname !== "localhost"
       ? "The camera needs a secure (https) link." : "Couldn't start the camera. Allow camera access and try again.";
@@ -1656,7 +1668,7 @@ function loop() {
   const s = side(lm);
   const upVis = Math.max(Math.min(...[11, 13, 15].map(i => lm[i].visibility ?? 0)), Math.min(...[12, 14, 16].map(i => lm[i].visibility ?? 0)));
   if (UPPER.has(curEx) ? upVis < 0.5 : s.vis < 0.5) { $("cue").textContent = UPPER.has(curEx) ? "Step back so your arms are in frame" : "Step back so your whole body is in frame"; return; }
-  if (!running) { $("cue").textContent = "Tap Start set when ready"; return; }
+  if (!running) { $("cue").textContent = "Tap Start set when ready"; if (!VOICE) $("meter").textContent = SETUP[curEx]; return; }
   if (recT0) recFrames.push({ t: t - recT0, lm: lm.map(p => [p.x, p.y, p.visibility ?? 1]) });
   const out = an.frame(lm, t);
   $("meter").textContent = out.meter || "";
@@ -1693,7 +1705,7 @@ function finishSet() {
 }
 $("go").onclick = () => {
   if (running) return finishSet();
-  if (!("speechSynthesis" in window)) {} else speechSynthesis.speak(new SpeechSynthesisUtterance("")); // unlock iOS speech
+  if (!VOICE || !("speechSynthesis" in window)) {} else speechSynthesis.speak(new SpeechSynthesisUtterance("")); // unlock iOS speech
   resetSet(); running = true; $("go").textContent = "End set"; $("summary").hidden = true; startRec();
   sayK(["go"], line(C(), "go"), true);
 };
@@ -1722,8 +1734,8 @@ function openDemo(id, name, cue, live) {
   el.innerHTML = `<div class="dtop"><span class="cav">${avatar(c, myLook())}</span><div><div class="muted">${esc(c.name)} shows you</div><h2>${esc(name)}</h2></div><button class="olink" id="dclose" aria-label="Close">✕</button></div>
     <div class="dstage"><canvas id="dcv"></canvas><div class="dcount" id="dcount"></div></div>
     <div class="dtip" id="dtip"></div>
-    <div class="dctl"><button class="btn ghost" id="dslow" aria-pressed="false">Slow-mo</button><button class="btn ghost" id="dsound" aria-pressed="true">Voice on</button>${live ? `<button class="btn coral" data-live="${esc(live)}">🎥 Coach me live</button>` : ""}</div>
-    <p class="muted dnote">Your mentor talks you through it. <a target="_blank" rel="noopener" href="${pickFor(id)?.url || searchUrl(name)}">See it on YouTube</a></p>`;
+    <div class="dctl"><button class="btn ghost" id="dslow" aria-pressed="false">Slow-mo</button>${VOICE ? `<button class="btn ghost" id="dsound" aria-pressed="true">Voice on</button>` : ""}${live ? `<button class="btn coral" data-live="${esc(live)}">🎥 Coach me live</button>` : ""}</div>
+    <p class="muted dnote">${VOICE ? "Your mentor talks you through it. " : ""}<a target="_blank" rel="noopener" href="${pickFor(id)?.url || searchUrl(name)}">See it on YouTube</a></p>`;
   el.hidden = false; document.body.style.overflow = "hidden";
   const clip = VIDS[`${c.id}/${demoFor(id, live)}`];
   if (clip) {
@@ -1796,7 +1808,7 @@ function drawPicker() {
   const ch = (k, vals, label) => `<div class="prow"><span>${label}</span><div class="sws">${vals.map(v => `<button class="pchip" data-k="${k}" data-v="${v}" aria-pressed="${look[k] === v}">${v}</button>`).join("")}</div></div>`;
   $("picker").innerHTML = `<div class="pin"><h2>${pk.first ? "Pick your mentor." : "Your mentor."}</h2><p class="muted osub">They watch your reps and cheer you on. Swap any time.</p>
     <button class="btn ghost psolo" id="psolo" aria-pressed="${coachSel?.id === "solo"}">Train without a mentor</button>
-    <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><span class="tag">${esc(c.tag)}</span><p>${pk.sug?.id === c.id ? `<b class="pwhy">Best match:</b> ${esc(pk.sug.why)}.` : esc(c.desc)}</p><button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button></div></div>
+    <div class="phero"><div class="pbig">${avatar(c, look)}</div><div><h3>${esc(c.name)}</h3><span class="tag">${esc(c.tag)}</span><p>${pk.sug?.id === c.id ? `<b class="pwhy">Best match:</b> ${esc(pk.sug.why)}.` : esc(c.desc)}</p>${VOICE ? `<button class="btn ghost" id="phear">▶ Hear ${esc(c.name)}</button>` : `<p class="phi">“${esc(c.lines.hi || c.lines.intro)}”</p>`}</div></div>
     ${c.photos ? (c.photos.length > 1 ? `<div class="plook"><span class="muted">Look</span><div class="sws">${c.photos.map((p, i) => `<button class="sw" data-k="photo" data-v="${i}" aria-pressed="${+(look.photo || 0) === i}" style="width:44px;height:44px;background:url(${p}) ${(c.photoPos || [])[i] || "center"}/cover"></button>`).join("")}</div></div>` : "") : c.custom ? `<div class="card">${ch("hair", LOOK_OPTIONS.hair, "Hair")}${sw("hairColour", LOOK_OPTIONS.hairColour)}${sw("skin", LOOK_OPTIONS.skin)}${ch("build", LOOK_OPTIONS.build, "Build")}${sw("suit", LOOK_OPTIONS.suit)}</div>` : ""}
     <div class="pgrid">${COACHES.map(x => `<button class="pcard" data-coach="${x.id}" aria-pressed="${x.id === pk.id}"><span class="cav">${avatar(x, x.id === pk.id ? look : null)}</span><b>${esc(x.name)}</b>${pk.sug?.id === x.id ? `<span class="pbadge">Match</span>` : ""}</button>`).join("")}</div>
     <div class="row" style="position:sticky;bottom:0;background:var(--bg);padding:12px 0"><button class="btn coral" id="psave">Train with ${esc(c.name)}</button>${pk.first ? (ob ? `<button class="btn ghost" id="pback">Back</button>` : "") : `<button class="btn ghost" id="pclose">Cancel</button>`}</div></div>`;
@@ -1993,7 +2005,7 @@ function drawOnb() {
     el.innerHTML = `<div class="ohero"><div class="ohero-img"></div><div class="ohero-in">
       <div class="okicker">Wayfinder</div>
       <h1 class="otitle">Draw your line.</h1>
-      <p class="olead">Surf-specific training with a coach that watches every rep through your phone's camera, and talks you through it.</p>
+      <p class="olead">Surf-specific training with a coach that watches every rep through your phone's camera, and ${VOICE ? "talks you through it" : "shows you what to fix"}.</p>
       <p class="ostory">Built from 25 years of coaching my own six kids, from first waves to New Zealand teams, turned into the framework I wish I'd had.</p>
       <button class="btn coral obig" id="ostart">Get started</button>
       <button class="olink" id="ologin">I already have an account</button>
@@ -2063,7 +2075,7 @@ function obNext() {
     const lv = levelOf(ob.a);
     const ci = COMP.indexOf(ob.a.comp);
     profile = { ...ob.a, skillLevel: LEVELS[lv], level: (ci >= 2 && COMP_LEVEL[ci]) || LEVELS[lv], ncea: NCEA[lv], created: ymd(new Date()) }; store.set("sfc-profile", profile);
-    if (SURF_COACH) showSummary(); else { finishSetup(); say(line(C(), "go"), true); } return;
+    if (SURF_COACH) showSummary(); else { finishSetup(); tell(line(C(), "go")); } return;
   }
   drawOnb();
 }
