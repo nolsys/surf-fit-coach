@@ -431,7 +431,7 @@ function drawPaddle() {
     h += `<div class="card"><h3>${esc(title)}</h3><div class="muted">${esc(why)}</div>`;
     for (const id of ids) {
       const x = LIBBY[id]; if (!x) continue; const have = eq.has(x[3]);
-      h += `<div class="pex${have ? "" : " nogear"}"><div><b>${esc(x[1])}</b> <span class="tag">${x[4]} × ${esc(x[5])}</span>${have ? "" : ` <span class="tag">Not in your gear</span>`}<div class="muted">${esc(x[8])}</div></div>${PTIMER[id] ? `<button class="btn ghost" data-live="${PTIMER[id]}">⏱ Timer</button>` : ""}</div>`;
+      h += `<div class="pex${have ? "" : " nogear"}"><div><b>${esc(x[1])}</b> <span class="tag">${x[4]} × ${esc(x[5])}</span>${have ? "" : ` <span class="tag">Not in your gear</span>`}<div class="muted">${esc(x[8])}</div></div>${PTIMER[id] ? `<button class="btn ghost" data-live="${PTIMER[id]}">⏱ Timer</button>` : ytLink(x[1])}</div>`;
     }
     h += `</div>`;
   }
@@ -1026,6 +1026,8 @@ function panelTile(key, label, text, body) {
   const on = openRow === key;
   return { tile: tile(label, text, `data-row="${key}" aria-expanded="${on}"`), panel: on ? `<div class="card panel">${body()}</div>` : "" };
 }
+// Real people doing the exercise: a YouTube search, next to the mentor's animated demo
+const ytLink = name => `<a class="btn ghost yt" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}" aria-label="Watch ${esc(name)} on YouTube">▶ YouTube</a>`;
 function exerciseRow(e, date) {
   const [id, name, , reps, rest, live, cue] = e, sets = setsFor(e), k = `${date}_${id}`, r = LOG[k] || { s: [] };
   const n = Array.from({ length: sets }, (_, i) => r.s[i]?.d).filter(Boolean).length;
@@ -1040,7 +1042,7 @@ function exerciseRow(e, date) {
     return `<div class="muted">${esc(cue)} Rest ${rest}s.</div>
       ${tg ? `<div class="goal"><b>Today: ${tg.w ? esc(tg.w) + " kg × " : ""}${esc(tg.r)}</b> ${esc(tg.why)}</div>` : ""}
       <div class="sets">${rows}</div>
-      <div class="row">${lv ? `<button class="btn coral" data-live="${lv}">🎥 Coach me live</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(lv || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">▶ Watch ${C().solo ? "demo" : esc(C().name.split(" ").pop())}</button>` : `<a class="btn ghost" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(name + " exercise form")}">▶ Watch how</a>`}</div>
+      <div class="row exbtns">${lv ? `<button class="btn coral" data-live="${lv}">🎥 Coach me</button>` : ""}${demoFor(id, live) ? `<button class="btn ghost" data-demo="${esc(id)}" data-dlive="${esc(lv || "")}" data-name="${esc(name)}" data-cue="${esc(cue)}">${C().solo ? "Demo" : "Watch " + esc(C().name.split(" ").pop())}</button>` : ""}${ytLink(name)}</div>
       ${lastTxt ? `<div class="lasttime">${lastTxt}</div>` : ""}<div class="breathcue">🌬 ${esc(breathFor(id))}</div>`;
   }, n >= sets);
 }
